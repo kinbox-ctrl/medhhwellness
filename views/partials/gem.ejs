@@ -1,0 +1,1 @@
+<% if (p.image) { %><img src="<%= p.image %>" alt="<%= p.name %>" loading="<%= locals.eager ? 'eager' : 'lazy' %>" width="600" height="600"><% } else { %><span class="gem" style="--a:<%= p.hue.a %>;--b:<%= p.hue.b %>"></span><% } %>

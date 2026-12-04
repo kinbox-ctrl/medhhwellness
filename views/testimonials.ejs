@@ -1,0 +1,19 @@
+<%- include('partials/head', { bodyClass: 'inner' }) %>
+<header class="page-hero">
+  <p class="eyebrow">Testimonials</p>
+  <h1>What they’re <em>saying.</em></h1>
+  <p class="lede"><span class="stars" aria-hidden="true">★★★★★</span> Words from <%= testimonials.length %> sādhakas who have practised meditation, breathwork, Vedic nutrition and yoga with Monica.</p>
+</header>
+<section class="v-wall">
+  <% testimonials.forEach((t, i) => { %>
+  <figure class="v-card reveal<%= i === 0 || t.quote.length > 400 ? ' big' : '' %>">
+    <blockquote><%= t.quote %></blockquote>
+    <figcaption><span class="v-ava"><%= t.initials %></span><span><b><%= t.name %></b><small><%= t.role %></small></span></figcaption>
+  </figure>
+  <% }) %>
+</section>
+<section class="v-cta reveal">
+  <h2>Begin your own <em>journey.</em></h2>
+  <div class="r-cta"><a class="btn btn-solid" href="<%= wa('Namaste Medhh 🙏 I would like to book a session with Monica.') %>" target="_blank" rel="noopener">Book a session</a><a class="btn btn-ghost" href="/dosha-quiz/">Take the Dosha quiz</a></div>
+</section>
+<%- include('partials/footer') %>

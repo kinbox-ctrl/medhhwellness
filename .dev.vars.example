@@ -1,0 +1,14 @@
+# Copy to .dev.vars for local development (npm run dev loads it). Never commit .dev.vars.
+PORT=3000
+SITE_URL=https://medhhwellness.com
+
+# Optional: Postgres / Supabase. Without it the site serves import/site.json.
+# DATABASE_URL=postgresql://postgres:password@db.xxxx.supabase.co:5432/postgres
+
+# Where "Add to cart" sends shoppers until native checkout is built.
+CHECKOUT_URL=https://medhhwellness.com
+WHATSAPP_NUMBER=919108606669
+
+# Ask Medhh chatbot (Claude). Without a key the chat widget hands visitors to WhatsApp.
+# ANTHROPIC_API_KEY=sk-ant-...
+# CHAT_MODEL=claude-opus-5-5

@@ -1,0 +1,24 @@
+<%- include('partials/head', { bodyClass: 'inner' }) %>
+<%
+  const programme = /program|workshop|hatha|meditation|mentoring|nutrition/.test(page.slug);
+  const policy = /policy|terms/.test(page.slug);
+%>
+<header class="page-hero<%= policy ? ' slim' : '' %>">
+  <p class="eyebrow"><%= policy ? 'Policies' : programme ? 'Practices & programmes' : 'Medhh Wellness' %></p>
+  <h1><%= page.title %></h1>
+  <% if (programme) { %>
+  <div class="hero-actions">
+    <a class="btn btn-solid" href="<%= wa(`Namaste Medhh 🙏 I'd like to join: ${page.title}`) %>" target="_blank" rel="noopener">Enquire about joining</a>
+    <a class="btn btn-ghost" href="/contact-us/">Book a free demo</a>
+  </div>
+  <% } %>
+</header>
+<% if (page.image) { %><figure class="post-cover"><img src="<%= page.image %>" alt="" width="1200" height="800"></figure><% } %>
+<div class="prose-wrap"><div class="prose<%= policy ? ' small' : '' %>"><%- markdown(page.content) %></div></div>
+<% if (!policy) { %>
+<section class="cta-band">
+  <h2>Your journey to healing <em>starts here.</em></h2>
+  <a class="btn btn-solid" href="<%= wa('Namaste Medhh 🙏 I would like to book a session.') %>" target="_blank" rel="noopener">Book on WhatsApp</a>
+</section>
+<% } %>
+<%- include('partials/footer') %>

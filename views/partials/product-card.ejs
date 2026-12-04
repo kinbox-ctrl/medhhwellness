@@ -1,0 +1,20 @@
+<article class="pc" data-cats="<%= p.cats.join(' ') %>" data-int="<%= p.intents.join(' ') %>" data-price="<%= p.price %>" data-name="<%= p.name.toLowerCase() %>">
+  <a class="pc-img<%= p.image ? '' : ' stone' %>" href="/product/<%= p.slug %>/" data-quick="<%= p.slug %>" tabindex="-1" aria-hidden="true">
+    <%- include('gem', { p }) %>
+    <% if (!p.image) { %><em class="pc-note">Photo coming soon</em><% } %>
+    <span class="qv-hint">Quick view</span>
+  </a>
+  <div class="pc-body">
+    <p class="pc-tag"><%= p.catName %></p>
+    <h3><a href="/product/<%= p.slug %>/"><%= p.name %></a></h3>
+    <div class="pc-foot">
+      <% if (p.priced) { %>
+        <span class="pc-price"><%= inr(p.price) %></span>
+        <a class="pc-add" data-add="<%= p.id %>" href="<%= config.checkoutUrl %>/?add-to-cart=<%= p.id %>" aria-label="Add <%= p.name %> to cart">+ Add</a>
+      <% } else { %>
+        <span class="pc-price muted">Price on request</span>
+        <a class="pc-add" href="<%= wa(`Namaste Medhh 🙏 I'd like to know the price of: ${p.name}`) %>" target="_blank" rel="noopener">Enquire</a>
+      <% } %>
+    </div>
+  </div>
+</article>

@@ -1,0 +1,19 @@
+<%- include('partials/head', { bodyClass: 'inner' }) %>
+<%
+  // stones that traditionally balance each dosha, matched to real products in the shop
+  const pick = words => words.map(w => products.find(p => p.name.toLowerCase().includes(w) && p.cats.includes('tumbled')) || products.find(p => p.name.toLowerCase().includes(w))).filter(Boolean)
+    .map(p => ({ n: p.name.replace(/ Tumbled? Stone/, ''), s: p.slug, a: p.hue.a, b: p.hue.b }));
+  const stones = { vata: pick(['red jasper', 'smoky', 'hematite', 'black tourmaline']), pitta: pick(['moonstone', 'rose quartz', 'aquamarine', 'amethyst']), kapha: pick(['citrine', 'carnelian', 'pyrite', 'sunstone']) };
+%>
+<header class="page-hero">
+  <p class="eyebrow">Vedic Nutrition · 2-minute quiz</p>
+  <h1>Discover your <em>dosha.</em></h1>
+  <p class="lede">Ayurveda sees each of us as a unique blend of Vata, Pitta and Kapha. Answer seven gentle questions, choosing what has been true for most of your life, not just this week.</p>
+</header>
+<section class="quiz-wrap">
+  <div class="quiz" id="quiz" aria-live="polite">
+    <noscript><p>The quiz needs JavaScript. You can also <a href="<%= wa('Namaste Medhh 🙏 I would like a Prakriti (dosha) assessment.') %>">ask Monica for a full Prakriti assessment</a>.</p></noscript>
+  </div>
+</section>
+<script id="doshaStones" type="application/json"><%- JSON.stringify(stones).replace(/</g, '\\u003c') %></script>
+<%- include('partials/footer', { scripts: '<script src="/js/quiz.js" defer></script>' }) %>

@@ -1,0 +1,80 @@
+<%- include('partials/head', { bodyClass: 'shop-page' }) %>
+<%
+  const count = k => products.filter(p => p.cats.includes(k)).length;
+  const icount = k => products.filter(p => p.intents.includes(k)).length;
+  const stones = ['rose quartz tumble', 'amethyst tumbled', 'citrine tumble', 'clear quartz tumble', 'black tourmaline', 'tiger’s eye', 'moonstone']
+    .map(k => products.find(p => p.name.toLowerCase().includes(k))).filter(Boolean);
+%>
+<script type="application/ld+json"><%- JSON.stringify({ '@context': 'https://schema.org', '@type': 'ItemList', itemListElement: products.filter(p => p.priced).map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${config.siteUrl}/product/${p.slug}/` })) }) %></script>
+
+<section class="shop-hero">
+  <div class="sh-copy">
+    <p class="eyebrow reveal">Medhh Sānidhya · The shop</p>
+    <h1 class="reveal">Tools for<br>a <em>calmer</em> you.</h1>
+    <p class="lede reveal">Natural crystals, gemstone bracelets, selenite, Rudraksha and herbal bath salts. Each piece is chosen with intention and packed with care.</p>
+    <a href="#catalog" class="btn btn-solid reveal">Browse all <%= products.length %> pieces ↓</a>
+  </div>
+  <div class="sh-orbit reveal" aria-hidden="true">
+    <% stones.concat(products.filter(p => !p.image)).slice(0, 9).forEach((p, i) => { %><span class="gem g<%= i %>" style="--a:<%= p.hue.a %>;--b:<%= p.hue.b %>"></span><% }) %>
+    <span class="sh-om">ॐ</span>
+  </div>
+  <ul class="promise">
+    <li><b>Authentic</b>Natural &amp; thoughtfully chosen</li>
+    <li><b>Energised</b>Cleansed before it leaves us</li>
+    <li><b>Packed with care</b>Delivered across India</li>
+    <li><b>Small business</b>Bigger purpose</li>
+  </ul>
+</section>
+
+<section class="intent section">
+  <div class="section-head"><p class="eyebrow reveal">Shop by intention</p><h2 class="reveal">What are you <em>calling in?</em></h2></div>
+  <div class="intent-grid">
+    <% INTENTIONS.forEach((it, i) => { %>
+    <a class="it reveal" href="?intent=<%= it.slug %>#catalog" data-intent="<%= it.slug %>"><span class="it-n">0<%= i + 1 %></span><span class="it-l"><%= it.name %></span><span class="it-c"><%= icount(it.slug) %> pieces →</span></a>
+    <% }) %>
+  </div>
+</section>
+
+<section class="stones">
+  <div class="section-head"><p class="eyebrow light reveal">A little more than a crystal</p><h2 class="reveal">Discover <em>your stone.</em></h2></div>
+  <div class="stone-row">
+    <% stones.forEach(p => { %>
+    <a class="sr reveal" href="/product/<%= p.slug %>/"><span class="gem" style="--a:<%= p.hue.a %>;--b:<%= p.hue.b %>"></span><b><%= p.name.replace(/ Tumbled? Stone/, '') %></b><small><%= p.priced ? 'from ' + inr(p.price) : 'Enquire' %></small></a>
+    <% }) %>
+  </div>
+</section>
+
+<section class="catalog section" id="catalog">
+  <div class="cat-bar">
+    <div class="chips" role="group" aria-label="Filter by category">
+      <button class="chip<%= initial.cat === 'all' ? ' on' : '' %>" data-cat="all" aria-pressed="<%= initial.cat === 'all' %>">All <i><%= products.length %></i></button>
+      <% CATEGORIES.filter(c => count(c.slug)).forEach(c => { %>
+      <button class="chip<%= initial.cat === c.slug ? ' on' : '' %>" data-cat="<%= c.slug %>" aria-pressed="<%= initial.cat === c.slug %>"><%= c.name %> <i><%= count(c.slug) %></i></button>
+      <% }) %>
+    </div>
+    <div class="cat-tools">
+      <label class="search"><span class="sr-only">Search products</span><input id="q" type="search" placeholder="Search amethyst, bracelet…"></label>
+      <select id="sort" aria-label="Sort products"><option value="feat">Featured</option><option value="lo">Price: low to high</option><option value="hi">Price: high to low</option><option value="az">Name A–Z</option></select>
+    </div>
+  </div>
+  <p class="cat-status" id="status" aria-live="polite"></p>
+  <div class="grid" id="grid" data-intent="<%= initial.intent %>">
+    <% products.forEach(p => { %><%- include('partials/product-card', { p }) %><% }) %>
+  </div>
+  <div class="more-wrap"><button class="btn btn-ghost" id="more" hidden>Show more</button></div>
+  <p class="empty" id="empty" hidden>Nothing matches yet. <button id="reset" class="link">Clear filters</button></p>
+</section>
+
+<section class="shiv">
+  <div class="shiv-inner">
+    <p class="shiv-om" aria-hidden="true">ॐ</p>
+    <p class="eyebrow light">Explore Shiv Tattva</p>
+    <h2>Sacred forms for <em>your altar.</em></h2>
+    <p>Rudraksha, malas, Shivlings and devotional treasures inspired by the timeless presence of Shiva. Many pieces are sourced to order, so tell us what you seek.</p>
+    <div class="shiv-actions">
+      <a class="btn btn-saffron" href="?cat=sacred#catalog" data-cat-jump="sacred">See the collection</a>
+      <a class="btn btn-line" href="<%= wa('Namaste Medhh 🙏 I am looking for Rudraksha / Shivling / sacred items.') %>" target="_blank" rel="noopener">Ask on WhatsApp</a>
+    </div>
+  </div>
+</section>
+<%- include('partials/footer', { scripts: '<script src="/js/shop.js" defer></script>' }) %>

@@ -1,0 +1,61 @@
+<%- include('partials/head', { bodyClass: 'inner' }) %>
+<%
+  // pull the page's own words: motto (## line) and the bio paragraph(s)
+  const motto = (page.content.match(/^##\s+(.+)$/m)?.[1] || '').split(/\s+-\s+/).filter(Boolean);
+  const bio = page.content.split(/\n{2,}/).filter(p => p.trim() && !p.startsWith('#')).join('\n\n');
+  const voices = testimonials.filter(t => /Monica/.test(t.quote)).sort((a, b) => b.quote.length - a.quote.length).slice(0, 3);
+  const gallery = [
+    ['monica-pranayama.webp', 'Pranayama', 'Breath practice under the trees', 'tall'],
+    ['about-twist.webp', 'Supine twist', 'Releasing the spine', ''],
+    ['about-crow.webp', 'Bakasana', 'Crow pose: steadiness and focus', ''],
+    ['monica-heart.webp', 'Anahata', 'Hand on heart, eyes closed', 'tall'],
+    ['path-nutrition.webp', 'Gentle stretch', 'Opening the shoulders', ''],
+    ['ustrasana.webp', 'Ustrasana', 'Camel pose: a heart-opening backbend', 'cut'],
+  ];
+%>
+<section class="mon-hero">
+  <div class="mon-copy">
+    <p class="eyebrow"><%= page.title %></p>
+    <h1>Meet <em>Monica.</em></h1>
+    <p class="mon-role">Holistic Wellness Mentor &amp; Spiritual Guide · Founder of Medhh</p>
+    <% if (motto.length) { %><ul class="mon-motto"><% motto.forEach(m => { %><li><%= m %></li><% }) %></ul><% } %>
+    <div class="mon-bio"><%- markdown(bio) %></div>
+    <div class="r-cta">
+      <a class="btn btn-solid" href="<%= wa('Namaste Monica 🙏 I would like to book a session with you.') %>" target="_blank" rel="noopener">Book a session with Monica</a>
+      <a class="btn btn-ghost" href="/about-medhhyogshala/">About Medhh</a>
+    </div>
+  </div>
+  <div class="mon-pics">
+    <figure class="mon-main"><img src="/img/monica-portrait.webp" alt="Monica in white, eyes closed, hand on heart" width="1100" height="1033" fetchpriority="high"></figure>
+    <figure class="mon-float"><img src="/img/monica-nadi.webp" alt="Monica practising alternate-nostril breathing on the grass" width="800" height="1200" loading="lazy"></figure>
+    <svg class="mon-ring" viewBox="0 0 200 200" aria-hidden="true"><defs><path id="monRing" d="M100,100 m-78,0 a78,78 0 1,1 156,0 a78,78 0 1,1 -156,0"/></defs><text><textPath href="#monRing">Graced by Divine · Driven by Passion · Nurtured by Love ·</textPath></text><text x="100" y="114" text-anchor="middle" class="om">ॐ</text></svg>
+  </div>
+</section>
+
+<section class="mon-gallery section">
+  <div class="section-head">
+    <p class="eyebrow reveal">In practice</p>
+    <h2 class="reveal">Moments on <em>the mat.</em></h2>
+  </div>
+  <div class="mg-grid">
+    <% gallery.forEach(([f, t, c, k]) => { %>
+    <figure class="mg <%= k %> reveal"><img src="/img/<%= f %>" alt="Monica: <%= c.toLowerCase() %>" loading="lazy"><figcaption><b><%= t %></b><span><%= c %></span></figcaption></figure>
+    <% }) %>
+  </div>
+</section>
+
+<% if (voices.length) { %>
+<section class="mon-voices section">
+  <div class="section-head center"><p class="eyebrow reveal">Students on Monica</p><h2 class="reveal">In their <em>words.</em></h2></div>
+  <div class="mv-grid">
+    <% voices.forEach(t => { %><figure class="v-card reveal"><blockquote><%= t.quote %></blockquote><figcaption><span class="v-ava"><%= t.initials %></span><span><b><%= t.name %></b><small><%= t.role %></small></span></figcaption></figure><% }) %>
+  </div>
+  <p class="center-link reveal"><a class="link" href="/testimonials/">Read all <%= testimonials.length %> testimonials →</a></p>
+</section>
+<% } %>
+
+<section class="cta-band">
+  <h2>Your journey to healing <em>starts here.</em></h2>
+  <a class="btn btn-solid" href="<%= wa('Namaste Medhh 🙏 I would like to book a session.') %>" target="_blank" rel="noopener">Book on WhatsApp</a>
+</section>
+<%- include('partials/footer') %>
