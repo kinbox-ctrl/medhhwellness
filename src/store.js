@@ -1,14 +1,15 @@
-// Content store: Postgres when DATABASE_URL is set, otherwise the scraped import/site.json.
-// Everything is held in memory (25 pages, 10 posts, 60 products) and refreshed on an interval.
-import { readFile } from 'node:fs/promises';
-import { db, loadFromPg } from '../pg/client.js';
+// Content store: Postgres (via Hyperdrive or DATABASE_URL) when configured, otherwise the scraped
+// import/site.json bundled into the Worker. Everything is held in memory (25 pages, 10 posts,
+// 60 products) per Worker isolate; with Postgres it is refreshed in the background every few minutes.
+import site from '../import/site.json';
+import { dbUrl, loadFromPg } from '../pg/client.js';
 import { enrich, sortFeatured } from './catalog.js';
 
-const JSON_PATH = new URL('../import/site.json', import.meta.url);
+const REFRESH_MS = 5 * 60_000;
 // WordPress/WooCommerce system pages and leftovers we don't render.
 const HIDDEN = new Set(['home', 'home-old', 'cart', 'checkout', 'my-account', 'shop-with-us', 'medhh-shop', 'blogs']);
 
-let state = null;
+let state = null, loadedAt = 0, loading = null;
 
 // Strip WordPress page-builder leftovers: the programme sidebar menu, "Enroll Now" stubs,
 // and a first heading that just repeats the page title.
@@ -20,8 +21,7 @@ const clean = ({ title, content = '', ...rest }) => ({
     .trim(),
 });
 
-async function load() {
-  const raw = db() ? await loadFromPg() : JSON.parse(await readFile(JSON_PATH, 'utf8'));
+function build(raw, source) {
   const products = raw.products.map(enrich).sort(sortFeatured);
   const posts = raw.posts.map(clean).sort((a, b) => b.date.localeCompare(a.date));
   const pages = raw.pages.filter(p => !HIDDEN.has(p.slug)).map(clean);
@@ -33,22 +33,39 @@ async function load() {
     const quote = paras[i].replace(/^[“"]+|[”"]+$/g, '').trim(), [name, ...role] = paras[i + 1].split(/\s+(?=CEO$)/);
     testimonials.push({ quote: /[.!?…😊]$/u.test(quote) ? quote : quote + '.', name, role: role.join(' ') || 'साधक', initials: name.replace(/^Dr\.?\s*/, '').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase() });
   }
-  state = {
-    testimonials,
-    source: db() ? 'postgres' : 'json',
-    pages, posts, products,
+  return {
+    testimonials, source, pages, posts, products,
     bySlug: {
       page: new Map(pages.map(p => [p.slug, p])),
       post: new Map(posts.map(p => [p.slug, p])),
       product: new Map(products.map(p => [p.slug, p])),
     },
   };
+}
+
+async function load(env) {
+  if (dbUrl(env)) {
+    try {
+      state = build(await loadFromPg(env), 'postgres');
+    } catch (e) {
+      console.error('postgres load failed, using bundled site.json:', e.message);
+      state ??= build(site, 'json');
+    }
+  } else {
+    state = build(site, 'json');
+  }
+  loadedAt = Date.now();
   return state;
 }
 
-export async function init({ refreshMs = 5 * 60_000 } = {}) {
-  await load();
-  if (db()) setInterval(() => load().catch(e => console.error('store refresh failed:', e.message)), refreshMs).unref();
+// Call at the start of every request. First request in an isolate waits for the load;
+// afterwards a stale Postgres copy is served while a refresh runs in the background.
+export async function ensureStore(env, ctx) {
+  if (!state) return (loading ??= load(env).finally(() => { loading = null; }));
+  if (dbUrl(env) && Date.now() - loadedAt > REFRESH_MS && !loading) {
+    loading = load(env).finally(() => { loading = null; });
+    ctx?.waitUntil(loading);
+  }
   return state;
 }
 

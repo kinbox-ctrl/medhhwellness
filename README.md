@@ -1,28 +1,36 @@
 # Medhh Wellness
 
 Website and shop for **Medhh Wellness**: meditation, pranayama, Vedic nutrition, spiritual mentoring and the Medhh crystal shop.
-Node + Express + EJS. Content comes from Postgres (Supabase) when `DATABASE_URL` is set, otherwise from `import/site.json`.
+Runs on **Cloudflare Workers**: EJS views precompiled at build time, `public/` served as static assets. Content comes from Postgres (Supabase) through a Hyperdrive binding when one is configured, otherwise from the bundled `import/site.json`.
 
 ## Run
 
 ```bash
 npm install
 cp .dev.vars.example .dev.vars   # optional
-npm run dev                      # http://localhost:3000
+npm run dev                      # wrangler dev, http://localhost:8787
+npm run deploy                   # wrangler deploy (pushes to main also deploy via Workers Builds)
 ```
+
+### Cloudflare setup
+
+- **Vars** (`SITE_URL`, `CHECKOUT_URL`, `WHATSAPP_NUMBER`) live in `wrangler.jsonc`.
+- **Chatbot:** `npx wrangler secret put ANTHROPIC_API_KEY` (optional `CHAT_MODEL` var). Without it the widget hands visitors to WhatsApp.
+- **Postgres (optional):** `npx wrangler hyperdrive create medhh-db --connection-string="postgresql://..."`, then uncomment the `hyperdrive` block in `wrangler.jsonc` with the printed id.
+- **Templates:** `views/*.ejs` compile to `src/views.gen.js` (gitignored) on every `wrangler dev`/`deploy`. A new variable used in a view must be added to `LOCALS` in `scripts/build-views.mjs`.
 
 ## Structure
 
 | Path | What |
 |---|---|
-| `server.js` | Express app and routes (URLs match the old WordPress site) |
-| `src/` | `store.js` content loading, `catalog.js` shop categories/intentions, `markdown.js`, `config.js` |
+| `wrangler.jsonc` | Worker config: entry, static assets, vars, Hyperdrive |
+| `src/` | `worker.js` routes (URLs match the old WordPress site), `store.js` content loading, `chat.js` Ask Medhh, `catalog.js` shop categories/intentions, `markdown.js`, `config.js` |
 | `views/` | EJS templates: home, shop, product, journal, post, page, 404, `partials/` |
 | `public/` | CSS, JS, images, `uploads/` (product and blog images as WebP) |
 | `pg/` | Postgres client |
 | `migrations/` | SQL schema, applied in order |
 | `import/` | `site.json` (scraped content), `catalogue.sql` (generated seed), `urls.txt` |
-| `scripts/` | scrape, image optimisation, SQL generation, migrations |
+| `scripts/` | `build-views.mjs` (EJS precompile), scrape, image optimisation, SQL generation, migrations |
 | `brand/` | logo, palette, type, voice |
 | `docs/` | content issues to fix, original static prototype |
 

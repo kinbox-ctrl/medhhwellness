@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Must match the Worker name connected to this repo in Cloudflare (Workers Builds).
+  "name": "medhhwellness",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // Precompile views/*.ejs to src/views.gen.js (Workers can't eval templates at runtime).
+  "build": {
+    "command": "node scripts/build-views.mjs",
+    "watch_dir": "views"
+  },
+
+  // public/ is served directly; requests that don't match a file go to the Worker.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+
+  "observability": { "enabled": true },
+
+  "vars": {
+    "SITE_URL": "https://medhhwellness.com",
+    "CHECKOUT_URL": "https://medhhwellness.com",
+    "WHATSAPP_NUMBER": "919108606669"
+  }
+
+  // Postgres (optional). Without it the site serves the bundled import/site.json.
+  // 1. npx wrangler hyperdrive create medhh-db --connection-string="postgresql://USER:PASSWORD@HOST:5432/postgres"
+  // 2. Uncomment and paste the id it prints:
+  // ,"hyperdrive": [{ "binding": "HYPERDRIVE", "id": "<hyperdrive-id>", "localConnectionString": "postgresql://postgres:postgres@localhost:5432/postgres" }]
+
+  // Chatbot secret (optional): npx wrangler secret put ANTHROPIC_API_KEY
+}

@@ -1,10 +1,11 @@
 // Applies migrations/*.sql in order (tracked in schema_migrations); --seed also loads import/catalogue.sql.
 // Usage: npm run db:migrate   |   npm run db:seed
 import { readdir, readFile } from 'node:fs/promises';
-import { db } from '../pg/client.js';
+import pg from 'pg';
 
-const pool = db();
-if (!pool) { console.error('DATABASE_URL is not set (see .dev.vars.example)'); process.exit(1); }
+const url = process.env.DATABASE_URL;
+if (!url) { console.error('DATABASE_URL is not set (see .dev.vars.example)'); process.exit(1); }
+const pool = new pg.Pool({ connectionString: url, ssl: /localhost|127\.0\.0\.1/.test(url) ? false : { rejectUnauthorized: false }, max: 1 });
 
 await pool.query('create table if not exists schema_migrations (name text primary key, applied_at timestamptz default now())');
 const done = new Set((await pool.query('select name from schema_migrations')).rows.map(r => r.name));

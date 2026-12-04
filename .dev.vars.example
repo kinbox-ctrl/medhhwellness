@@ -1,8 +1,9 @@
-# Copy to .dev.vars for local development (npm run dev loads it). Never commit .dev.vars.
-PORT=3000
+# Copy to .dev.vars for local development (wrangler dev loads it). Never commit .dev.vars.
+# In production these come from wrangler.jsonc vars and `wrangler secret put`.
 SITE_URL=https://medhhwellness.com
 
-# Optional: Postgres / Supabase. Without it the site serves import/site.json.
+# Optional: Postgres / Supabase, used by `npm run db:migrate` / `db:seed`. The Worker itself
+# connects through the HYPERDRIVE binding in wrangler.jsonc. Without either it serves import/site.json.
 # DATABASE_URL=postgresql://postgres:password@db.xxxx.supabase.co:5432/postgres
 
 # Where "Add to cart" sends shoppers until native checkout is built.

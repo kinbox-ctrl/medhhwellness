@@ -5,3 +5,5 @@ import/raw/
 brand/originals/
 .DS_Store
 *.log
+src/views.gen.js
+.wrangler/

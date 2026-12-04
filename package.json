@@ -4,13 +4,14 @@
   "private": true,
   "type": "module",
   "description": "Medhh Wellness: meditation, pranayama, Vedic nutrition, spiritual mentoring and the Medhh shop",
-  "main": "server.js",
+  "main": "src/worker.js",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch --env-file-if-exists=.dev.vars server.js",
+    "build": "node scripts/build-views.mjs",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
     "scrape": "node scripts/scrape.mjs && node scripts/optimize.mjs",
     "import:sql": "node scripts/build-import-sql.mjs",
     "db:migrate": "node --env-file-if-exists=.dev.vars scripts/migrate.mjs",
@@ -18,12 +19,11 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
-    "compression": "^1.8.0",
     "ejs": "^3.1.10",
-    "express": "^5.1.0",
     "pg": "^8.16.0"
   },
   "devDependencies": {
-    "sharp": "^0.34.0"
+    "sharp": "^0.34.0",
+    "wrangler": "^4.166.0"
   }
 }

@@ -1,16 +1,14 @@
 // "Ask Medhh" chatbot: streams Claude replies grounded in the site's own pages and shop catalogue.
-// Needs ANTHROPIC_API_KEY (or another SDK credential). Without one, /api/chat answers 503 and the
-// widget hands visitors to WhatsApp instead.
+// Needs the ANTHROPIC_API_KEY secret (`npx wrangler secret put ANTHROPIC_API_KEY`). Without it,
+// /api/chat answers 503 and the widget hands visitors to WhatsApp instead.
 import Anthropic from '@anthropic-ai/sdk';
 import { config, inr } from './config.js';
 import { store } from './store.js';
 
-const MODEL = process.env.CHAT_MODEL || 'claude-opus-5-5';
 const MAX_TURNS = 20, MAX_CHARS = 1000;
-let client = null, prompt = null, promptFor = null;
+let client = null, clientKey = null, prompt = null, promptFor = null;
 
-const hasCredentials = () => Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
-export const chatEnabled = () => hasCredentials();
+export const chatEnabled = env => Boolean(env.ANTHROPIC_API_KEY);
 
 // System prompt: built once per store load and kept byte-stable so prompt caching hits.
 function systemPrompt() {
@@ -57,13 +55,16 @@ export function cleanHistory(input) {
 }
 
 // Streams the reply to the browser as Server-Sent Events: {t:"text"} chunks, then {done:true} or {error}.
-export async function streamChat(messages, res) {
-  client ??= new Anthropic();
-  res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' });
-  res.flushHeaders();
-  const send = obj => { res.write(`data: ${JSON.stringify(obj)}\n\n`); res.flush?.(); };
+// Returns the Response at once; the stream is fed in the background (kept alive by ctx.waitUntil).
+export function streamChat(messages, env, ctx, signal) {
+  if (!client || clientKey !== env.ANTHROPIC_API_KEY) { client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY }); clientKey = env.ANTHROPIC_API_KEY; }
+  const { readable, writable } = new TransformStream();
+  const writer = writable.getWriter(), enc = new TextEncoder();
+  let closed = false;
+  const send = obj => closed ? null : writer.write(enc.encode(`data: ${JSON.stringify(obj)}\n\n`)).catch(() => { closed = true; });
+
   const stream = client.beta.messages.stream({
-    model: MODEL,
+    model: env.CHAT_MODEL || 'claude-opus-5-5',
     max_tokens: 4000,
     output_config: { effort: 'low' }, // short conversational replies
     betas: ['server-side-fallback-2026-07-01'],
@@ -71,19 +72,25 @@ export async function streamChat(messages, res) {
     system: [{ type: 'text', text: systemPrompt(), cache_control: { type: 'ephemeral', ttl: '1h' } }],
     messages,
   });
-  res.on('close', () => stream.abort());
-  try {
-    for await (const ev of stream) {
-      if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta') send({ t: ev.delta.text });
+  signal?.addEventListener('abort', () => { closed = true; stream.abort(); });
+
+  ctx.waitUntil((async () => {
+    try {
+      for await (const ev of stream) {
+        if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta') await send({ t: ev.delta.text });
+      }
+      const final = await stream.finalMessage();
+      if (final.stop_reason === 'refusal') await send({ error: 'refusal' });
+      else await send({ done: true, cut: final.stop_reason === 'max_tokens' });
+    } catch (e) {
+      if (!closed) {
+        const status = e instanceof Anthropic.APIError ? e.status : null;
+        console.error('chat error:', status ?? '', e.message);
+        await send({ error: status === 429 ? 'busy' : 'failed' });
+      }
     }
-    const final = await stream.finalMessage();
-    if (final.stop_reason === 'refusal') send({ error: 'refusal' });
-    else send({ done: true, cut: final.stop_reason === 'max_tokens' });
-  } catch (e) {
-    if (res.destroyed) return;
-    const status = e instanceof Anthropic.APIError ? e.status : null;
-    console.error('chat error:', status ?? '', e.message);
-    send({ error: status === 429 ? 'busy' : 'failed' });
-  }
-  res.end();
+    await writer.close().catch(() => {});
+  })());
+
+  return new Response(readable, { headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform' } });
 }
