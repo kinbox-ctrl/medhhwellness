@@ -20,10 +20,9 @@
 
   "observability": { "enabled": true },
 
-  // Admin content (/admin): workshops & podcast, extra products, booking links in D1; photos in R2.
-  // No ids needed: wrangler creates both on the first deploy and keeps them linked to this Worker.
+  // Admin content (/admin): workshops & podcast, extra products, booking links and photos, in D1.
+  // No id needed: wrangler creates the database on the first deploy and keeps it linked to this Worker.
   "d1_databases": [{ "binding": "DB", "database_name": "medhh-admin" }],
-  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "medhh-media" }],
 
   "vars": {
     "SITE_URL": "https://medhhwellness.com",

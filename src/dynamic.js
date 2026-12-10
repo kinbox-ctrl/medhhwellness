@@ -1,5 +1,5 @@
 // Content Monica edits in /admin: workshops & podcasts, extra shop products, booking links.
-// Stored in Cloudflare D1 (binding DB); photos in R2 (binding MEDIA). Without a DB binding
+// Stored in Cloudflare D1 (binding DB), photos included. Without a DB binding
 // everything here is simply empty and the site runs on the bundled catalogue.
 
 const TTL_MS = 60_000; // other isolates pick up admin edits within a minute
@@ -15,7 +15,7 @@ const SCHEMA = [
     when_note text not null default '',          -- e.g. "5 evenings · 7–8 pm IST"
     mode text not null default '',               -- e.g. "Live on Zoom", "In person · Bengaluru"
     link text not null default '',               -- register / listen URL
-    image text,                                  -- R2 key
+    image text,                                  -- media key
     status text not null default 'scheduled',    -- scheduled | coming_soon
     banner integer not null default 0,           -- show on the homepage banner
     published integer not null default 1,
@@ -30,13 +30,14 @@ const SCHEMA = [
     metal text not null default 'none',          -- rings: none | silver | gold (silver/gold = WhatsApp enquiry)
     short text not null default '',
     description text not null default '',
-    image text,                                  -- R2 key
+    image text,                                  -- media key
     in_stock integer not null default 1,
     published integer not null default 1,
     sort integer not null default 0,
     created_at text not null default (datetime('now'))
   )`,
   `create table if not exists settings (key text primary key, value text not null)`,
+  `create table if not exists media (key text primary key, type text not null, data blob not null, created_at text not null default (datetime('now')))`,
 ];
 
 export async function ensureSchema(env) {

@@ -1,5 +1,5 @@
 // Admin helpers: confirm deletes, show ring-metal options only for rings,
-// and shrink phone photos in the browser before upload (keeps uploads fast and under 5 MB).
+// and shrink phone photos in the browser before upload (keeps uploads fast and well under the 1.9 MB limit).
 document.querySelectorAll('form[data-confirm]').forEach(f => f.addEventListener('submit', e => {
   if (!confirm(f.dataset.confirm)) e.preventDefault();
 }));

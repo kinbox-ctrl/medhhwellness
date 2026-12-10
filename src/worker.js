@@ -37,7 +37,7 @@ async function route(req, env, ctx, url) {
   const method = req.method === 'HEAD' ? 'GET' : req.method;
 
   if (seg[0] === 'admin') return handleAdmin(req, env, ctx, url, page);
-  if (seg[0] === 'media' && method === 'GET') return (await serveMedia(env, decodeURIComponent(path).replace(/^\/media\//, ''))) ?? notFound();
+  if (seg[0] === 'media' && method === 'GET') return (await serveMedia(req, env, ctx, decodeURIComponent(path).replace(/^\/media\//, ''))) ?? notFound();
 
   if (method === 'POST' && p === '/api/chat') {
     if (!chatEnabled(env)) return json({ error: 'offline' }, 503);

@@ -20,7 +20,7 @@ Monica manages the site at `/admin` (one password, set as the `ADMIN_PASSWORD` s
 - **Shop products**: add pieces to any category (Premium Gemstones, Bracelets, Rings, Decor, Combos, Shiva Collection…). Rings in gold or silver hide the price and go to WhatsApp.
 - **Booking links**: a Cal.com (or any) link per service for instant slot booking; empty = WhatsApp.
 
-Data lives in Cloudflare D1 (`DB`, created as `medhh-admin` on first deploy) and photos in R2 (`MEDIA`, `medhh-media`). Edits show on the site within a minute.
+Everything, photos included, lives in Cloudflare D1 (`DB`, created as `medhh-admin` on first deploy). Photos are shrunk in the browser before upload. Edits show on the site within a minute.
 
 ### Cloudflare setup
 

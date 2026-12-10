@@ -1,12 +1,12 @@
 // /admin: one password (the ADMIN_PASSWORD secret), a signed session cookie, and plain HTML forms
-// for workshops & podcasts, shop products and booking links. Data goes to D1, photos to R2.
+// for workshops & podcasts, shop products and booking links. Everything, photos included, goes to D1.
 import { CATEGORIES, METALS } from './catalog.js';
 import { ensureSchema, invalidate, SERVICES, mediaUrl } from './dynamic.js';
 import { ensureStore, store } from './store.js';
 
 const COOKIE = 'medhh_admin';
 const SESSION_DAYS = 7;
-const MAX_IMAGE = 5 * 1024 * 1024;
+const MAX_IMAGE = 1_900_000; // D1 values max out at 2 MB; admin.js shrinks phone photos well below this
 const IMAGE_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' };
 
 /* ---------- session ---------- */
@@ -59,25 +59,27 @@ async function putImage(env, file, prefix) {
   if (!file || typeof file === 'string' || !file.size) return null;
   const ext = IMAGE_TYPES[file.type];
   if (!ext) throw new Error('Photos must be JPG, PNG, WebP or AVIF.');
-  if (file.size > MAX_IMAGE) throw new Error('Photo is larger than 5 MB.');
-  if (!env.MEDIA) throw new Error('Photo storage (R2) is not connected.');
+  if (file.size > MAX_IMAGE) throw new Error('Photo is too large (over 1.9 MB). Please try a smaller one.');
   const key = `${prefix}/${crypto.randomUUID()}.${ext}`;
-  await env.MEDIA.put(key, file.stream(), { httpMetadata: { contentType: file.type, cacheControl: 'public, max-age=31536000, immutable' } });
+  await env.DB.prepare('insert into media (key, type, data) values (?, ?, ?)').bind(key, file.type, await file.arrayBuffer()).run();
   return key;
 }
-const dropImage = (env, key) => key && env.MEDIA?.delete(key).catch(() => {});
+const dropImage = (env, key) => key && env.DB.prepare('delete from media where key = ?').bind(key).run().catch(() => {});
 
 /* ---------- public: /media/* (photos uploaded in admin) ---------- */
 
-export async function serveMedia(env, key) {
-  if (!env.MEDIA || !/^[a-z]+\/[0-9a-f-]{36}\.[a-z]+$/.test(key)) return null;
-  const obj = await env.MEDIA.get(key);
-  if (!obj) return null;
-  const headers = new Headers();
-  obj.writeHttpMetadata(headers);
-  headers.set('etag', obj.httpEtag);
-  headers.set('Cache-Control', 'public, max-age=31536000, immutable');
-  return new Response(obj.body, { headers });
+// Keys are random and never reused, so responses are cached at the edge forever.
+export async function serveMedia(req, env, ctx, key) {
+  if (!env.DB || !/^[a-z]+\/[0-9a-f-]{36}\.[a-z]+$/.test(key)) return null;
+  const cache = caches.default;
+  const hit = await cache.match(req.url);
+  if (hit) return hit;
+  await ensureSchema(env);
+  const row = await env.DB.prepare('select type, data from media where key = ?').bind(key).first();
+  if (!row) return null;
+  const res = new Response(new Uint8Array(row.data), { headers: { 'Content-Type': row.type, 'Cache-Control': 'public, max-age=31536000, immutable' } });
+  ctx.waitUntil(cache.put(req.url, res.clone()));
+  return res;
 }
 
 /* ---------- /admin router ---------- */
