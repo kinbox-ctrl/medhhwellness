@@ -11,6 +11,9 @@
       <% if (p.priced) { %>
         <span class="pc-price"><%= inr(p.price) %></span>
         <a class="pc-add" data-add="<%= p.id %>" href="<%= config.checkoutUrl %>/?add-to-cart=<%= p.id %>" aria-label="Add <%= p.name %> to cart">+ Add</a>
+      <% } else if (p.madeToOrder) { %>
+        <span class="pc-metal"><%= p.metal === 'gold' ? 'Gold' : 'Silver' %> · made to order</span>
+        <a class="pc-add" href="<%= wa(`Namaste Medhh 🙏 I'm interested in the ${p.name} in ${p.metal}. Could you share the price and ring size options?`) %>" target="_blank" rel="noopener">WhatsApp</a>
       <% } else { %>
         <span class="pc-price muted">Price on request</span>
         <a class="pc-add" href="<%= wa(`Namaste Medhh 🙏 I'd like to know the price of: ${p.name}`) %>" target="_blank" rel="noopener">Enquire</a>

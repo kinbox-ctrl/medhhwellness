@@ -1,0 +1,19 @@
+<%
+  const r = w, dated = r.starts_at && r.status === 'scheduled', podcast = r.kind === 'podcast';
+  const action = podcast ? 'Listen' : dated ? 'Register' : 'Notify me';
+  const href = r.link || wa(podcast ? `Namaste Medhh 🙏 Where can I listen to "${r.title}"?` : dated ? `Namaste Medhh 🙏 I'd like to register for "${r.title}" on ${fmtDate(r.starts_at)}.` : `Namaste Medhh 🙏 Please tell me when "${r.title}" opens for booking.`);
+%>
+<article class="wsc<%= podcast ? ' pod' : '' %><%= dated ? '' : ' soon' %><%= locals.isPast ? ' past' : '' %>">
+  <div class="wsc-date" aria-hidden="true">
+    <% if (podcast) { %><span class="wsc-ico">🎙</span><small>Episode</small>
+    <% } else if (dated) { %><small><%= fmtDate(r.starts_at, { month: 'short' }) %></small><b><%= fmtDate(r.starts_at, { day: 'numeric' }) %></b><small><%= fmtDate(r.starts_at, { weekday: 'short' }) %></small>
+    <% } else { %><span class="wsc-ico">✦</span><small>Soon</small><% } %>
+  </div>
+  <% if (r.image) { %><figure class="wsc-img"><img src="<%= mediaUrl(r.image) %>" alt="" loading="lazy" width="320" height="200"></figure><% } %>
+  <div class="wsc-body">
+    <p class="wsc-meta"><%= [podcast ? 'Podcast' : dated ? fmtTime(r.starts_at) : 'Dates opening soon', r.when_note, r.mode].filter(Boolean).join(' · ') %></p>
+    <h3><%= r.title %></h3>
+    <% if (r.summary) { %><p><%= r.summary %></p><% } %>
+  </div>
+  <% if (!locals.isPast) { %><a class="btn <%= dated ? 'btn-solid' : 'btn-ghost' %> wsc-go" href="<%= href %>" target="_blank" rel="noopener"><%= action %><span class="sr-only">: <%= r.title %></span></a><% } %>
+</article>

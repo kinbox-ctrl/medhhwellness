@@ -1,7 +1,7 @@
 <%- include('partials/head', { bodyClass: 'inner' }) %>
 <script type="application/ld+json"><%- JSON.stringify({ '@context': 'https://schema.org', '@type': 'Product', name: p.name, sku: p.sku, description: excerpt(p.short || p.description, 300), ...(p.image && { image: config.siteUrl + p.image }), brand: { '@type': 'Brand', name: 'Medhh' }, ...(p.priced && { offers: { '@type': 'Offer', price: p.price, priceCurrency: 'INR', availability: 'https://schema.org/' + (p.inStock ? 'InStock' : 'OutOfStock'), url: canonical } }) }) %></script>
 
-<nav class="crumbs" aria-label="Breadcrumb"><a href="/medhh-shop/">Shop</a> <span>/</span> <a href="/medhh-shop/?cat=<%= p.cats[0] || 'all' %>#catalog"><%= p.catName %></a> <span>/</span> <span aria-current="page"><%= p.name %></span></nav>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/medhh-shop/">Shop</a> <span>/</span> <a href="<%= p.cats[0] === 'shiva' ? '/shiva/' : `/medhh-shop/?cat=${p.cats[0] || 'all'}#catalog` %>"><%= p.catName %></a> <span>/</span> <span aria-current="page"><%= p.name %></span></nav>
 
 <section class="pd">
   <div class="pd-gallery">
@@ -13,12 +13,15 @@
   <div class="pd-info">
     <p class="eyebrow"><%= p.catName %></p>
     <h1><%= p.name %></h1>
-    <p class="pd-price"><%= p.priced ? inr(p.price) : 'Price on request' %></p>
+    <p class="pd-price"><%= p.priced ? inr(p.price) : p.madeToOrder ? `${p.metal === 'gold' ? 'Gold' : 'Silver'} · made to order` : 'Price on request' %></p>
     <% if (p.short) { %><div class="pd-short"><%- markdown(p.short) %></div><% } %>
     <div class="pd-actions">
       <% if (p.priced) { %>
         <a class="btn btn-solid" data-add="<%= p.id %>" href="<%= config.checkoutUrl %>/?add-to-cart=<%= p.id %>">Add to cart</a>
         <a class="btn btn-ghost" href="<%= wa(`Namaste Medhh 🙏 I'd like to order: ${p.name} (${inr(p.price)})`) %>" target="_blank" rel="noopener">Order on WhatsApp</a>
+      <% } else if (p.madeToOrder) { %>
+        <a class="btn btn-solid" href="<%= wa(`Namaste Medhh 🙏 I'm interested in the ${p.name} in ${p.metal}. Could you share the price and ring size options?`) %>" target="_blank" rel="noopener">Contact on WhatsApp</a>
+        <p class="muted" style="flex-basis:100%;margin:4px 0 0;font-size:.9rem">Rings in <%= p.metal %> are crafted to your size. We will share the current price and timeline.</p>
       <% } else { %>
         <a class="btn btn-solid" href="<%= wa(`Namaste Medhh 🙏 I'd like to know the price of: ${p.name}`) %>" target="_blank" rel="noopener">Enquire on WhatsApp</a>
       <% } %>

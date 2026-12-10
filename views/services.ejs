@@ -1,0 +1,56 @@
+<%- include('partials/head', { bodyClass: 'inner' }) %>
+<header class="page-hero svc-hero">
+  <p class="eyebrow reveal">Services · Open to everyone</p>
+  <h1 class="reveal">Care, one <em>conversation</em><br>at a time.</h1>
+  <p class="lede reveal">Pick a time that suits you and book it in a minute. Your confirmation and video link arrive by email straight away. Prefer to talk first? We are always a WhatsApp message away.</p>
+</header>
+
+<section class="svc-grid" id="book">
+  <% services.forEach((s, i) => { const b = booking[s.key]; %>
+  <article class="svc-card reveal<%= s.key === 'general' ? ' svc-wide' : '' %>" id="<%= s.key %>">
+    <div class="svc-top"><span class="svc-n">0<%= i + 1 %></span><span class="svc-deva" lang="hi"><%= s.deva %></span></div>
+    <h2><%= s.name %></h2>
+    <p><%= s.blurb %></p>
+    <% if (s.key === 'general') { %><p class="svc-pill">For everyone · no experience needed</p><% } %>
+    <div class="svc-foot">
+      <% if (b.link && !s.whatsappOnly) { %>
+        <a class="btn btn-solid" href="<%= b.link %>" target="_blank" rel="noopener">Book a slot</a>
+        <span class="svc-meta"><%= b.note || 'Instant confirmation · video link by email' %></span>
+      <% } else if (s.whatsappOnly) { %>
+        <a class="btn btn-solid" href="<%= wa(`Namaste Medhh 🙏 I'd like to join meditation classes. My level and preferred timings:`) %>" target="_blank" rel="noopener">Message us on WhatsApp</a>
+        <span class="svc-meta">We reply personally and match you to a batch</span>
+      <% } else { %>
+        <a class="btn btn-solid" href="<%= wa(`Namaste Medhh 🙏 I'd like to book a ${s.name.toLowerCase()} session.`) %>" target="_blank" rel="noopener">Book on WhatsApp</a>
+        <span class="svc-meta"><%= b.note || 'We confirm a time and send your video link' %></span>
+      <% } %>
+      <% if (s.page) { %><a class="link" href="<%= s.page %>">About this practice →</a><% } %>
+    </div>
+  </article>
+  <% }) %>
+</section>
+
+<section class="svc-steps section">
+  <div class="section-head center"><p class="eyebrow reveal">How booking works</p><h2 class="reveal">Three steps, <em>no waiting.</em></h2></div>
+  <ol class="steps">
+    <li class="reveal"><b>Choose a time</b>See Monica’s open slots and pick the one that suits you.</li>
+    <li class="reveal"><b>Get your link</b>A confirmation with the video-call link lands in your inbox instantly.</li>
+    <li class="reveal"><b>Join from anywhere</b>Open the link at your time. A quiet corner and a glass of water is all you need.</li>
+  </ol>
+</section>
+
+<% if (next) { %>
+<section class="svc-ws">
+  <a class="ws-teaser reveal" href="/workshops/">
+    <span class="eyebrow light"><%= next.kind === 'podcast' ? 'New on the podcast' : next.starts_at && next.status === 'scheduled' ? 'Next live workshop' : 'Coming soon' %></span>
+    <b><%= next.title %></b>
+    <% if (next.starts_at && next.status === 'scheduled') { %><small><%= fmtDate(next.starts_at) %> · <%= fmtTime(next.starts_at) %></small><% } %>
+    <span class="btn btn-saffron">Workshops &amp; podcast →</span>
+  </a>
+</section>
+<% } %>
+
+<section class="cta-band">
+  <h2>Not sure where to <em>begin?</em></h2>
+  <a class="btn btn-solid" href="<%= wa('Namaste Medhh 🙏 I am not sure which session is right for me. Can you help?') %>" target="_blank" rel="noopener">Ask us on WhatsApp</a>
+</section>
+<%- include('partials/footer') %>

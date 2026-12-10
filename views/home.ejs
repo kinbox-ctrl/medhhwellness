@@ -3,6 +3,7 @@
 <section class="hero">
   <div class="hero-watermark" aria-hidden="true">मेधा</div>
   <div class="hero-copy">
+    <% if (banner) { %><a class="hero-next reveal" href="#next"><i><%= banner.kind === 'podcast' ? 'New' : banner.starts_at && banner.status === 'scheduled' ? fmtDate(banner.starts_at, { day: 'numeric', month: 'short' }) : 'Soon' %></i><%= banner.title %> →</a><% } %>
     <p class="eyebrow reveal">Welcome to Medhh · Est. in devotion</p>
     <h1 class="reveal">Remember<br>the <em>roots.</em><br>Return to <em>yourself.</em></h1>
     <p class="lede reveal">Meditation, pranayama, Vedic nutrition and spiritual mentoring. Ancient wisdom, offered gently, for the way we live now.</p>
@@ -27,6 +28,8 @@
     <li><span>03</span>Understand your Food<small>Nourish body &amp; soul</small></li>
   </ul>
 </section>
+
+<% if (banner) { %><div id="next"><%- include('partials/ws-banner', { banner }) %></div><% } %>
 
 <!-- ============ MARQUEE ============ -->
 <div class="marquee" aria-hidden="true">
@@ -175,11 +178,18 @@
       <p class="eyebrow reveal">Upcoming workshops · Live on Zoom</p>
       <h2 class="reveal">Sādhanā, <em>held together.</em></h2>
     </div>
-    <a href="#contact" class="btn btn-ghost reveal">Ask about dates</a>
+    <a href="/workshops/" class="btn btn-ghost reveal">All dates &amp; podcast</a>
   </div>
   <div class="ws-wrap">
     <figure class="ws-photo"><img src="/img/workshops-monica.webp" alt="Monica seated in meditation in a garden, seen from behind" loading="lazy" width="1000" height="1500"><figcaption>Live on Zoom · small groups</figcaption></figure>
     <div class="ws-list">
+    <% upcoming.slice(0, 3).forEach(w => { const ext = /^https?:/.test(w.link); %>
+    <a class="ws ws-dated reveal" href="<%= w.link || '/workshops/' %>"<%- ext ? ' target="_blank" rel="noopener"' : '' %>>
+      <span class="ws-thumb"><% if (w.image) { %><img src="<%= mediaUrl(w.image) %>" alt="" loading="lazy" width="200" height="200"><% } else { %><img src="/uploads/2023-07-5-1.webp" alt="" loading="lazy" width="200" height="200"><% } %><i><%= fmtDate(w.starts_at, { day: 'numeric' }) %><small><%= fmtDate(w.starts_at, { month: 'short' }) %></small></i></span>
+      <span class="ws-title"><%= w.title %><small><%= [fmtDate(w.starts_at, { weekday: 'long' }) + ', ' + fmtTime(w.starts_at), w.when_note, w.mode].filter(Boolean).join(' · ') %></small></span>
+      <span class="ws-arrow">→</span>
+    </a>
+    <% }) %>
     <a class="ws reveal" href="/5-day-advanced-pranayama-program/">
       <span class="ws-thumb"><img src="/uploads/2023-07-4.webp" alt="" loading="lazy" width="200" height="200"><i>5<small>days</small></i></span>
       <span class="ws-title">Prāṇāyāma Sādhana <em class="ws-deva">प्राणायाम साधना</em><small>A journey to vital energy &amp; inner balance: heating and cooling breaths, retention, and the subtle energy system.</small></span>

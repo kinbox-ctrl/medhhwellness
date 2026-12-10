@@ -4,12 +4,14 @@
 import site from '../import/site.json';
 import { dbUrl, loadFromPg } from '../pg/client.js';
 import { enrich, sortFeatured } from './catalog.js';
+import { loadDynamic, toProduct } from './dynamic.js';
 
 const REFRESH_MS = 5 * 60_000;
 // WordPress/WooCommerce system pages and leftovers we don't render.
 const HIDDEN = new Set(['home', 'home-old', 'cart', 'checkout', 'my-account', 'shop-with-us', 'medhh-shop', 'blogs']);
 
 let state = null, loadedAt = 0, loading = null;
+let dyn = { workshops: [], products: [], settings: {}, version: 0 }, merged = null, mergedFor = null;
 
 // Strip WordPress page-builder leftovers: the programme sidebar menu, "Enroll Now" stubs,
 // and a first heading that just repeats the page title.
@@ -60,13 +62,29 @@ async function load(env) {
 
 // Call at the start of every request. First request in an isolate waits for the load;
 // afterwards a stale Postgres copy is served while a refresh runs in the background.
-export async function ensureStore(env, ctx) {
-  if (!state) return (loading ??= load(env).finally(() => { loading = null; }));
-  if (dbUrl(env) && Date.now() - loadedAt > REFRESH_MS && !loading) {
-    loading = load(env).finally(() => { loading = null; });
-    ctx?.waitUntil(loading);
-  }
-  return state;
+// Admin content (D1) is cached separately for a minute (see dynamic.js).
+export async function ensureStore(env, ctx, { fresh = false } = {}) {
+  const reload = () => (loading = load(env).finally(() => { loading = null; }));
+  let first = null;
+  if (!state) first = loading ?? reload();
+  else if (dbUrl(env) && Date.now() - loadedAt > REFRESH_MS && !loading) ctx?.waitUntil(reload());
+  [, dyn] = await Promise.all([first, loadDynamic(env, { fresh })]);
+  return store();
 }
 
-export const store = () => state;
+// The bundled/Postgres catalogue plus products, workshops and settings from /admin.
+export function store() {
+  if (!state) return null;
+  if (merged && mergedFor?.state === state && mergedFor.dyn === dyn) return merged;
+  const extra = dyn.products.filter(p => p.published).map(toProduct).map(enrich);
+  const products = extra.length ? [...extra, ...state.products].sort(sortFeatured) : state.products;
+  merged = {
+    ...state,
+    products,
+    workshops: dyn.workshops,
+    settings: dyn.settings,
+    bySlug: { ...state.bySlug, product: extra.length ? new Map(products.map(p => [p.slug, p])) : state.bySlug.product },
+  };
+  mergedFor = { state, dyn };
+  return merged;
+}

@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Medhh admin</title>
+<link rel="icon" href="/img/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+<%
+  const val = (row, k, d = '') => row && row[k] != null ? row[k] : d;
+  const dtLocal = iso => iso ? new Date(new Date(iso).getTime() + 5.5 * 3600e3).toISOString().slice(0, 16) : '';
+  const when = r => r.starts_at ? fmtDate(r.starts_at) + ' · ' + fmtTime(r.starts_at) : (r.status === 'coming_soon' ? 'Coming soon' : 'No date');
+%>
+<% if (locals.setup) { %>
+  <main class="center">
+    <div class="card narrow">
+      <img src="/img/logo.png" alt="" width="56" height="56">
+      <h1>Admin isn’t switched on yet</h1>
+      <% if (setup === 'password') { %>
+        <p>Set an admin password on the Worker, then reload this page:</p>
+        <pre>npx wrangler secret put ADMIN_PASSWORD</pre>
+        <p class="muted">Or in the Cloudflare dashboard: Workers &amp; Pages → medhhwellness → Settings → Variables and Secrets → add a <b>Secret</b> named <code>ADMIN_PASSWORD</code>.</p>
+      <% } else { %>
+        <p>The D1 database binding <code>DB</code> is missing. It is created automatically on deploy; check the latest Workers build log.</p>
+      <% } %>
+    </div>
+  </main>
+<% } else if (locals.login) { %>
+  <main class="center">
+    <form class="card narrow" method="post" action="/admin/login">
+      <img src="/img/logo.png" alt="" width="56" height="56">
+      <h1>Medhh <em>admin</em></h1>
+      <% if (msg) { %><p class="flash err" role="alert"><%= msg %></p><% } %>
+      <label>Password<input type="password" name="password" autocomplete="current-password" required autofocus></label>
+      <button class="btn">Sign in</button>
+      <a class="muted small" href="/">← Back to the site</a>
+    </form>
+  </main>
+<% } else { %>
+  <header class="top">
+    <a class="brand" href="/admin"><img src="/img/logo.png" alt="" width="32" height="32"><span>medhh <em>admin</em></span></a>
+    <nav class="tabs" aria-label="Sections">
+      <a href="/admin?tab=workshops"<%- tab === 'workshops' ? ' aria-current="page"' : '' %>>Workshops &amp; podcast</a>
+      <a href="/admin?tab=products"<%- tab === 'products' ? ' aria-current="page"' : '' %>>Shop products</a>
+      <a href="/admin?tab=booking"<%- tab === 'booking' ? ' aria-current="page"' : '' %>>Booking links</a>
+    </nav>
+    <div class="top-end">
+      <a class="muted small" href="/" target="_blank" rel="noopener">View site ↗</a>
+      <form method="post" action="/admin/logout"><button class="link small">Sign out</button></form>
+    </div>
+  </header>
+  <main class="wrap">
+  <% if (msg) { %><p class="flash" role="status"><%= msg %></p><% } %>
+
+  <% if (tab === 'workshops') { const e = edit; %>
+    <section class="grid2">
+      <form class="card" method="post" action="/admin/workshops" enctype="multipart/form-data">
+        <h2><%= e ? 'Edit' : 'Add' %> a workshop or podcast</h2>
+        <% if (e) { %><input type="hidden" name="id" value="<%= e.id %>"><% } %>
+        <div class="seg" role="radiogroup" aria-label="Type">
+          <label><input type="radio" name="kind" value="workshop"<%= val(e, 'kind', 'workshop') === 'workshop' ? ' checked' : '' %>> Workshop</label>
+          <label><input type="radio" name="kind" value="podcast"<%= val(e, 'kind') === 'podcast' ? ' checked' : '' %>> Podcast episode</label>
+        </div>
+        <label>Title<input name="title" required maxlength="160" value="<%= val(e, 'title') %>" placeholder="Prāṇāyāma Sādhana · 5 days"></label>
+        <label>Short description<textarea name="summary" rows="3" maxlength="1200" placeholder="What people will do and who it is for"><%= val(e, 'summary') %></textarea></label>
+        <div class="row">
+          <label>Date &amp; time <small>(IST)</small><input type="datetime-local" name="starts_at" value="<%= dtLocal(val(e, 'starts_at', null)) %>"></label>
+          <label>Status
+            <select name="status">
+              <option value="scheduled"<%= val(e, 'status', 'scheduled') === 'scheduled' ? ' selected' : '' %>>Date confirmed</option>
+              <option value="coming_soon"<%= val(e, 'status') === 'coming_soon' ? ' selected' : '' %>>Coming soon (no date yet)</option>
+            </select>
+          </label>
+        </div>
+        <div class="row">
+          <label>Schedule note <small>(optional)</small><input name="when_note" maxlength="120" value="<%= val(e, 'when_note') %>" placeholder="5 evenings · 7–8 pm"></label>
+          <label>Where <small>(optional)</small><input name="mode" maxlength="120" value="<%= val(e, 'mode') %>" placeholder="Live on Zoom / In person · Bengaluru"></label>
+        </div>
+        <label>Registration or listen link<input type="url" name="link" value="<%= val(e, 'link') %>" placeholder="https://…  (Zoom, Google Form, Cal.com, YouTube, Spotify)"></label>
+        <label>Banner photo <small>(optional, landscape works best)</small><input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif" data-resize="1800"></label>
+        <% if (val(e, 'image')) { %><div class="thumbrow"><img src="<%= mediaUrl(e.image) %>" alt="" width="120"><label class="check"><input type="checkbox" name="remove_image"> Remove photo</label></div><% } %>
+        <label class="check"><input type="checkbox" name="banner"<%= val(e, 'banner') ? ' checked' : '' %>> Show as the homepage banner</label>
+        <label class="check"><input type="checkbox" name="published"<%= val(e, 'published', 1) ? ' checked' : '' %>> Visible on the site</label>
+        <div class="actions"><button class="btn"><%= e ? 'Save changes' : 'Add' %></button><% if (e) { %><a class="link" href="/admin?tab=workshops">Cancel</a><% } %></div>
+      </form>
+
+      <div class="card">
+        <h2>On the site</h2>
+        <p class="muted small">The homepage banner shows the soonest upcoming item marked “homepage banner” (then a coming-soon one, then the newest podcast). Changes appear within a minute.</p>
+        <% if (!items.length) { %><p class="empty">Nothing yet. Add your first workshop on the left.</p><% } %>
+        <ul class="list">
+        <% items.slice().reverse().forEach(r => { %>
+          <li class="<%= r.published ? '' : 'off' %>">
+            <% if (r.image) { %><img src="<%= mediaUrl(r.image) %>" alt="" width="64" height="48"><% } else { %><span class="ph"><%= r.kind === 'podcast' ? '🎙' : '✦' %></span><% } %>
+            <div><b><%= r.title %></b><small><%= r.kind === 'podcast' ? 'Podcast · ' : '' %><%= when(r) %><%= r.banner ? ' · ★ banner' : '' %><%= r.published ? '' : ' · hidden' %></small></div>
+            <a class="link" href="/admin?tab=workshops&edit=<%= r.id %>">Edit</a>
+            <form method="post" action="/admin/workshops/delete" data-confirm="Delete “<%= r.title %>”?"><input type="hidden" name="id" value="<%= r.id %>"><button class="link danger">Delete</button></form>
+          </li>
+        <% }) %>
+        </ul>
+      </div>
+    </section>
+
+  <% } else if (tab === 'products') { const e = edit; %>
+    <section class="grid2">
+      <form class="card" method="post" action="/admin/products" enctype="multipart/form-data">
+        <h2><%= e ? 'Edit product' : 'Add a product' %></h2>
+        <% if (e) { %><input type="hidden" name="id" value="<%= e.id %>"><% } %>
+        <label>Name<input name="name" required maxlength="160" value="<%= val(e, 'name') %>" placeholder="5 Mukhi Rudraksha Mala (108 beads)"></label>
+        <div class="row">
+          <label>Category
+            <select name="category" id="catSel">
+              <% ['premium', 'everyday', 'shiva'].forEach(g => { %>
+              <optgroup label="<%= { premium: 'Premium', everyday: 'Everyday', shiva: 'Shiva' }[g] %>">
+                <% categoryList.filter(c => c.group === g).forEach(c => { %><option value="<%= c.slug %>"<%= val(e, 'category') === c.slug ? ' selected' : '' %>><%= c.name %></option><% }) %>
+              </optgroup>
+              <% }) %>
+            </select>
+          </label>
+          <label>Price (₹) <small>0 = price on request</small><input type="number" name="price" min="0" step="1" value="<%= val(e, 'price', '') %>" placeholder="1499"></label>
+        </div>
+        <fieldset class="metal" id="metalBox">
+          <legend>Ring metal</legend>
+          <% Object.entries(metals).forEach(([k, label]) => { %><label class="check"><input type="radio" name="metal" value="<%= k %>"<%= val(e, 'metal', 'none') === k ? ' checked' : '' %>> <%= label %></label><% }) %>
+          <p class="muted small">Gold and silver rings are made to order: the site hides the price and shows “Enquire on WhatsApp”.</p>
+        </fieldset>
+        <label>One-line description <small>(shown near the price)</small><textarea name="short" rows="2" maxlength="600"><%= val(e, 'short') %></textarea></label>
+        <label>Full description <small>(optional; blank line = new paragraph, “- ” for bullet points)</small><textarea name="description" rows="5" maxlength="8000"><%= val(e, 'description') %></textarea></label>
+        <label>Photo <small>(square works best)</small><input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif" data-resize="1400"></label>
+        <% if (val(e, 'image')) { %><div class="thumbrow"><img src="<%= mediaUrl(e.image) %>" alt="" width="90"><label class="check"><input type="checkbox" name="remove_image"> Remove photo</label></div><% } %>
+        <div class="row">
+          <label class="check"><input type="checkbox" name="in_stock"<%= val(e, 'in_stock', 1) ? ' checked' : '' %>> In stock</label>
+          <label class="check"><input type="checkbox" name="published"<%= val(e, 'published', 1) ? ' checked' : '' %>> Visible in the shop</label>
+        </div>
+        <label>Order <small>(lower shows first)</small><input type="number" name="sort" min="0" value="<%= val(e, 'sort', 0) %>" class="short"></label>
+        <div class="actions"><button class="btn"><%= e ? 'Save changes' : 'Add product' %></button><% if (e) { %><a class="link" href="/admin?tab=products">Cancel</a><% } %></div>
+      </form>
+
+      <div class="card">
+        <h2>Products you added</h2>
+        <p class="muted small">These appear in the shop alongside the <%= staticCount %> original products. Empty categories show “Coming soon · Enquire on WhatsApp” until you add something.</p>
+        <% if (!adminProducts.length) { %><p class="empty">None yet.</p><% } %>
+        <ul class="list">
+        <% adminProducts.forEach(r => { const c = categoryList.find(c => c.slug === r.category); %>
+          <li class="<%= r.published ? '' : 'off' %>">
+            <% if (r.image) { %><img src="<%= mediaUrl(r.image) %>" alt="" width="48" height="48"><% } else { %><span class="ph">◆</span><% } %>
+            <div><b><a href="/product/<%= r.slug %>/" target="_blank" rel="noopener"><%= r.name %></a></b><small><%= c ? c.name : r.category %> · <%= r.metal !== 'none' ? metals[r.metal] + ' · on request' : r.price ? inr(r.price) : 'on request' %><%= r.in_stock ? '' : ' · out of stock' %><%= r.published ? '' : ' · hidden' %></small></div>
+            <a class="link" href="/admin?tab=products&edit=<%= r.id %>">Edit</a>
+            <form method="post" action="/admin/products/delete" data-confirm="Delete “<%= r.name %>”?"><input type="hidden" name="id" value="<%= r.id %>"><button class="link danger">Delete</button></form>
+          </li>
+        <% }) %>
+        </ul>
+      </div>
+    </section>
+
+  <% } else { %>
+    <form class="card" method="post" action="/admin/booking">
+      <h2>Booking links</h2>
+      <p class="muted">Paste each service’s booking page (for example a Cal.com event link like <code>https://cal.com/medhh/nutrition</code>). Visitors pick a time and get the video link by email. Leave a link empty to send bookings to WhatsApp instead. Meditation classes always go to WhatsApp.</p>
+      <% services.forEach(s => { %>
+      <fieldset class="svc">
+        <legend><%= s.name %></legend>
+        <div class="row">
+          <label>Booking link<input type="url" name="book_<%= s.key %>" value="<%= settings['book_' + s.key] || '' %>" placeholder="https://cal.com/…"></label>
+          <label>Note on the button <small>(optional)</small><input name="note_<%= s.key %>" maxlength="120" value="<%= settings['note_' + s.key] || '' %>" placeholder="45 min · ₹1,500 · video call"></label>
+        </div>
+      </fieldset>
+      <% }) %>
+      <div class="actions"><button class="btn">Save links</button><a class="link" href="/services/" target="_blank" rel="noopener">See the services page ↗</a></div>
+    </form>
+  <% } %>
+  </main>
+  <script src="/js/admin.js" defer></script>
+<% } %>
+</body>
+</html>

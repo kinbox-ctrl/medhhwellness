@@ -1,15 +1,32 @@
 // Shop taxonomy. The live WooCommerce categories are inconsistent (e.g. Smoky Quartz under
-// "Towers & Points", 14 of 15 bracelets uncategorised), so we derive clean ones from product names.
+// "Towers & Points", 14 of 15 bracelets uncategorised), so scraped products get categories derived
+// from their names. Products added in /admin carry an explicit category instead.
 const has = (p, ...words) => words.some(w => p.name.toLowerCase().includes(w));
+const heirloom = p => p.categories.includes('the-heirloom-edit');
+const word = (p, re) => re.test(p.name);
+const shiva = p => word(p, /\b(rudraksha|shivling|shiva?|karungali|malas?|mukhi|trishul|damru|nandi)\b/i);
 
+// group: premium | everyday | shiva | other. Order here is the order of the shop chips.
 export const CATEGORIES = [
-  { slug: 'bracelets', name: 'Bracelets', match: p => has(p, 'bracelet') || (p.categories.includes('crystals') && p.id < 2000) },
-  { slug: 'tumbled', name: 'Tumbled Stones', match: p => has(p, 'tumble') },
-  { slug: 'altar', name: 'Selenite & Altar', match: p => has(p, 'selenite', 'ammonite') && !has(p, 'tumble') },
-  { slug: 'bath', name: 'Bath Salts', match: p => has(p, 'bath salt') },
-  { slug: 'sacred', name: 'Shiv Tattva', match: p => has(p, 'rudraksha', 'shivling', 'karungali', 'mala') },
-  { slug: 'sessions', name: 'Sessions', match: p => has(p, 'demo', 'session') },
+  { slug: 'gemstones', name: 'Premium Gemstones', group: 'premium', match: p => heirloom(p) },
+  { slug: 'bracelets', name: 'Bracelets', group: 'everyday', match: p => !heirloom(p) && !shiva(p) && (has(p, 'bracelet') || (p.categories.includes('crystals') && p.id < 2000)) },
+  { slug: 'rings', name: 'Rings', group: 'everyday', match: p => word(p, /\brings?\b/i) },
+  { slug: 'tumbled', name: 'Tumbled Stones', group: 'everyday', match: p => has(p, 'tumble') },
+  { slug: 'decor', name: 'Decor & Altar', group: 'everyday', match: p => has(p, 'selenite', 'ammonite', 'tower', 'sphere', 'cluster') && !has(p, 'tumble') },
+  { slug: 'bath', name: 'Bath Salts', group: 'everyday', match: p => has(p, 'bath salt') },
+  { slug: 'combos', name: 'Combos', group: 'everyday', match: p => word(p, /\b(combo|kit|set of|bundle)\b/i) },
+  { slug: 'shiva', name: 'Shiva Collection', group: 'shiva', match: p => shiva(p) },
+  { slug: 'sessions', name: 'Sessions', group: 'other', match: p => has(p, 'demo', 'session') },
 ];
+
+export const GROUPS = [
+  { slug: 'premium', name: 'Premium' },
+  { slug: 'everyday', name: 'Everyday' },
+  { slug: 'shiva', name: 'Shiva' },
+];
+
+// Rings in gold or silver are made to order: never priced online, always a WhatsApp enquiry.
+export const METALS = { none: 'Without metal', silver: 'Silver', gold: 'Gold' };
 
 export const INTENTIONS = [
   { slug: 'calm', name: 'Calm & Sleep', words: ['amethyst', 'lavender', 'howlite', 'moonstone', 'selenite', 'chamomile', 'larimar', 'aquamarine', 'fluorite', 'epsom', 'angel aura'] },
@@ -38,7 +55,8 @@ const cleanName = n => n
 
 export function enrich(p) {
   const hue = HUES.find(h => has(p, h[0]));
-  const cats = CATEGORIES.filter(c => c.match(p)).map(c => c.slug);
+  const cats = p.category ? [p.category] : CATEGORIES.filter(c => c.match(p)).map(c => c.slug);
+  const madeToOrder = p.metal === 'silver' || p.metal === 'gold';
   return {
     ...p,
     name: cleanName(p.name),
@@ -47,7 +65,9 @@ export function enrich(p) {
     intents: INTENTIONS.filter(i => has(p, ...i.words)).map(i => i.slug),
     hue: hue ? { a: hue[1], b: hue[2] } : { a: '#d8cdb9', b: '#9c8b72' },
     image: p.images?.[0] || null,
-    priced: p.price > 0,
+    priced: p.price > 0 && !madeToOrder,
+    metal: p.metal || 'none',
+    madeToOrder,
   };
 }
 

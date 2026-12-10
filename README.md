@@ -12,9 +12,20 @@ npm run dev                      # wrangler dev, http://localhost:8787
 npm run deploy                   # wrangler deploy (pushes to main also deploy via Workers Builds)
 ```
 
+### Admin (`/admin`)
+
+Monica manages the site at `/admin` (one password, set as the `ADMIN_PASSWORD` secret):
+
+- **Workshops & podcast**: dates, "coming soon" slots, registration / listen links, banner photo, and which one is the homepage banner.
+- **Shop products**: add pieces to any category (Premium Gemstones, Bracelets, Rings, Decor, Combos, Shiva Collection…). Rings in gold or silver hide the price and go to WhatsApp.
+- **Booking links**: a Cal.com (or any) link per service for instant slot booking; empty = WhatsApp.
+
+Data lives in Cloudflare D1 (`DB`, created as `medhh-admin` on first deploy) and photos in R2 (`MEDIA`, `medhh-media`). Edits show on the site within a minute.
+
 ### Cloudflare setup
 
 - **Vars** (`SITE_URL`, `CHECKOUT_URL`, `WHATSAPP_NUMBER`) live in `wrangler.jsonc`.
+- **Admin password (required for /admin):** `npx wrangler secret put ADMIN_PASSWORD`, or dashboard → Workers → medhhwellness → Settings → Variables and Secrets.
 - **Chatbot:** `npx wrangler secret put ANTHROPIC_API_KEY` (optional `CHAT_MODEL` var). Without it the widget hands visitors to WhatsApp.
 - **Postgres (optional):** `npx wrangler hyperdrive create medhh-db --connection-string="postgresql://..."`, then uncomment the `hyperdrive` block in `wrangler.jsonc` with the printed id.
 - **Templates:** `views/*.ejs` compile to `src/views.gen.js` (gitignored) on every `wrangler dev`/`deploy`. A new variable used in a view must be added to `LOCALS` in `scripts/build-views.mjs`.
@@ -36,7 +47,7 @@ npm run deploy                   # wrangler deploy (pushes to main also deploy v
 
 ## Routes
 
-`/` · `/medhh-shop/` (`?cat=` `?intent=`) · `/product/:slug/` · `/blogs/` · `/:slug/` (posts and pages) · `/sitemap.xml` · `/robots.txt` · `/healthz`
+`/` · `/services/` · `/workshops/` · `/shiva/` · `/admin` · `/medhh-shop/` (`?cat=` `?intent=`) · `/product/:slug/` · `/blogs/` · `/:slug/` (posts and pages) · `/sitemap.xml` · `/robots.txt` · `/healthz`
 
 ## Scripts
 

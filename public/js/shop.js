@@ -9,7 +9,7 @@
   const chips = [...document.querySelectorAll('.chip[data-cat]')];
   const params = new URLSearchParams(location.search);
   const intentNames = Object.fromEntries([...document.querySelectorAll('.it')].map(a => [a.dataset.intent, a.querySelector('.it-l').textContent]));
-  const st = { cat: params.get('cat') || 'all', intent: params.get('intent') || '', q: '', sort: 'feat', limit: 12 };
+  const st = { cat: ({ sacred: 'shiva', altar: 'decor' })[params.get('cat')] || params.get('cat') || 'all', intent: params.get('intent') || '', q: '', sort: 'feat', limit: 12 };
   const more = document.getElementById('more');
 
   const render = () => {
@@ -35,7 +35,21 @@
     chips.forEach(ch => { const on = ch.dataset.cat === st.cat; ch.classList.toggle('on', on); ch.setAttribute('aria-pressed', on); });
     document.querySelectorAll('.it').forEach(a => a.classList.toggle('on', a.dataset.intent === st.intent));
     status.innerHTML = `${shown} piece${shown === 1 ? '' : 's'}` + (st.intent ? ` for <b>${intentNames[st.intent]}</b> <button class="link" data-clear-intent>clear</button>` : '');
-    empty.hidden = shown > 0;
+    // An empty category (no products yet) gets a "coming soon" panel instead of "nothing matches".
+    const chip = chips.find(ch => ch.dataset.cat === st.cat);
+    const soon = !shown && st.cat !== 'all' && !st.intent && !term && !cards.some(c => c.dataset.cats.split(' ').includes(st.cat));
+    const soonBox = document.getElementById('catSoon');
+    if (soonBox) {
+      soonBox.hidden = !soon;
+      if (soon) {
+        const name = chip?.dataset.name || 'This collection';
+        document.getElementById('catSoonName').textContent = name;
+        const waLink = document.getElementById('catSoonWa');
+        waLink.href = waLink.href.split('?')[0] + '?text=' + encodeURIComponent(`Namaste Medhh 🙏 I am looking for ${name.toLowerCase()}.`);
+      }
+    }
+    empty.hidden = shown > 0 || soon;
+    if (soon) status.textContent = '';
     const u = new URLSearchParams();
     if (st.cat !== 'all') u.set('cat', st.cat);
     if (st.intent) u.set('intent', st.intent);

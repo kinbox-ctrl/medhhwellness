@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="/css/pages.css">
 <link rel="stylesheet" href="/css/motion.css">
 <link rel="stylesheet" href="/css/premium.css">
+<link rel="stylesheet" href="/css/features.css">
 <% if (path === '/') { %><script>try{if(!sessionStorage.getItem('medhhIntro')&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('intro')}catch(e){}</script><% } %>
 <%- locals.headExtra || '' %>
 </head>
@@ -31,13 +32,14 @@
   <a href="/" class="brand" aria-label="Medhh home"><img src="/img/logo.png" alt="" width="44" height="44"><span>medhh</span></a>
   <nav class="nav-links" id="navLinks" aria-label="Main">
     <a href="/about-medhhyogshala/"<%- path.startsWith('/about') ? ' aria-current="page"' : '' %>>About</a>
-    <a href="/#practices">Practices</a>
-    <a href="/#workshops">Workshops</a>
+    <a href="/services/"<%- path.startsWith('/services') ? ' aria-current="page"' : '' %>>Services</a>
+    <a href="/workshops/"<%- path.startsWith('/workshops') ? ' aria-current="page"' : '' %>>Workshops</a>
     <a href="/monicas-spiritual-journey/"<%- path.startsWith('/monicas') ? ' aria-current="page"' : '' %>>Monica</a>
     <a href="/medhh-shop/"<%- path.startsWith('/medhh-shop') || path.startsWith('/product') ? ' aria-current="page"' : '' %>>Shop</a>
+    <a href="/shiva/"<%- path.startsWith('/shiva') ? ' aria-current="page"' : '' %>>Shiva</a>
     <a href="/blogs/"<%- path.startsWith('/blogs') ? ' aria-current="page"' : '' %>>Journal</a>
     <button class="nav-icon" id="ambBtn" aria-pressed="false" aria-label="Play ambient tanpura sound" title="Ambience"><span class="eq"><i></i><i></i><i></i></span></button>
-    <a href="/contact-us/" class="nav-cta">Book a session</a>
+    <a href="/services/#book" class="nav-cta">Book a session</a>
   </nav>
   <div class="nav-end">
   <button class="nav-icon nav-cart" id="cartBtn" aria-label="Open cart"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M5 7h14l-1.2 12.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8L5 7zm4 0V5.5a3 3 0 0 1 6 0V7"/></svg><i id="cartCount" hidden>0</i></button>

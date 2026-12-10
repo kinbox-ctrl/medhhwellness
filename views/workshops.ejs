@@ -1,0 +1,61 @@
+<%- include('partials/head', { bodyClass: 'inner' }) %>
+<header class="page-hero">
+  <p class="eyebrow reveal">Workshops · Podcast</p>
+  <h1 class="reveal">Sādhanā, <em>held together.</em></h1>
+  <p class="lede reveal">Live workshops in small groups, signature programmes and conversations from the Medhh podcast. New dates appear here first.</p>
+</header>
+
+<section class="ws-page">
+  <div class="ws-col">
+    <h2 class="ws-h">Upcoming <em>dates</em></h2>
+    <% if (upcoming.length) { %>
+      <div class="wsc-list"><% upcoming.forEach(w => { %><%- include('partials/ws-card', { w }) %><% }) %></div>
+    <% } else { %>
+      <div class="ws-none">
+        <p>No dates are open right now. The next workshop is announced here and on WhatsApp first.</p>
+        <a class="btn btn-ghost" href="<%= wa('Namaste Medhh 🙏 Please let me know when the next workshop opens.') %>" target="_blank" rel="noopener">Tell me when dates open</a>
+      </div>
+    <% } %>
+
+    <% if (comingSoon.length) { %>
+    <h2 class="ws-h">Coming <em>soon</em></h2>
+    <p class="ws-sub">Slots for these open shortly. Tap “Notify me” and we will message you first.</p>
+    <div class="wsc-list"><% comingSoon.forEach(w => { %><%- include('partials/ws-card', { w }) %><% }) %></div>
+    <% } %>
+  </div>
+
+  <aside class="ws-side">
+    <h2 class="ws-h">Signature <em>programmes</em></h2>
+    <ul class="sig">
+      <li><a href="/5-day-advanced-pranayama-program/"><i>5<small>days</small></i><span>Prāṇāyāma Sādhana<small lang="hi">प्राणायाम साधना</small></span></a></li>
+      <li><a href="/8-day-chakra-meditation-program/"><i>8<small>days</small></i><span>Chakra Shuddhi<small lang="hi">चक्र शुद्धि अनुष्ठान</small></span></a></li>
+      <li><a href="<%= wa('Namaste Medhh 🙏 I would like to know about the Garbhopachar Sadhana (7-day prenatal programme).') %>" target="_blank" rel="noopener"><i>7<small>days</small></i><span>Garbhopachar Sādhana<small lang="hi">गर्भोपचार साधना</small></span></a></li>
+      <li><a href="/21-day-mindfulness-program/"><i>21<small>days</small></i><span>Ānanda Sādhana<small lang="hi">आनंद साधना</small></span></a></li>
+      <li><a href="/corporate-workshops/"><i>✦</i><span>Corporate workshops<small>For teams, on-site or online</small></span></a></li>
+    </ul>
+  </aside>
+</section>
+
+<section class="pod-band" id="podcast">
+  <div class="pod-inner">
+    <div class="pod-head">
+      <p class="eyebrow light">The Medhh podcast</p>
+      <h2>Conversations on the <em>inner life.</em></h2>
+    </div>
+    <% if (podcasts.length) { %>
+      <div class="wsc-list"><% podcasts.forEach(w => { %><%- include('partials/ws-card', { w }) %><% }) %></div>
+    <% } else { %>
+      <p class="pod-empty">The first episodes are on their way. <a href="<%= config.social.youtube %>" target="_blank" rel="noopener">Follow Medhh on YouTube</a> to hear them first.</p>
+    <% } %>
+  </div>
+</section>
+
+<% if (past.length) { %>
+<section class="section ws-past">
+  <details>
+    <summary>Past workshops (<%= past.length %>)</summary>
+    <div class="wsc-list"><% past.forEach(w => { %><%- include('partials/ws-card', { w, isPast: true }) %><% }) %></div>
+  </details>
+</section>
+<% } %>
+<%- include('partials/footer') %>

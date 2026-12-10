@@ -26,6 +26,20 @@
   </ul>
 </section>
 
+<section class="collections" aria-label="Collections">
+  <a class="coll premium reveal" href="?cat=gemstones#catalog" data-cat-jump="gemstones">
+    <span class="gem coll-gem" style="--a:#c9a45c;--b:#6b4f1d" aria-hidden="true"></span>
+    <p class="eyebrow light">Premium</p><b>Gemstones &amp; heirloom pieces</b><small><%= count('gemstones') ? count('gemstones') + ' pieces' : 'Coming soon' %> · rings in gold &amp; silver made to order</small>
+  </a>
+  <a class="coll everyday reveal" href="?cat=bracelets#catalog" data-cat-jump="bracelets">
+    <p class="eyebrow">Everyday</p><b>Bracelets, stones, decor &amp; combos</b><small><%= CATEGORIES.filter(c => c.group === 'everyday').reduce((n, c) => n + count(c.slug), 0) %> pieces for daily ritual</small>
+  </a>
+  <a class="coll shiva reveal" href="/shiva/">
+    <span class="coll-om" aria-hidden="true">ॐ</span>
+    <p class="eyebrow light">Shiva Collection</p><b>Rudraksha, 1–16 Mukhi &amp; malas</b><small>Enter the Shiva Tattva →</small>
+  </a>
+</section>
+
 <section class="intent section">
   <div class="section-head"><p class="eyebrow reveal">Shop by intention</p><h2 class="reveal">What are you <em>calling in?</em></h2></div>
   <div class="intent-grid">
@@ -48,8 +62,11 @@
   <div class="cat-bar">
     <div class="chips" role="group" aria-label="Filter by category">
       <button class="chip<%= initial.cat === 'all' ? ' on' : '' %>" data-cat="all" aria-pressed="<%= initial.cat === 'all' %>">All <i><%= products.length %></i></button>
-      <% CATEGORIES.filter(c => count(c.slug)).forEach(c => { %>
-      <button class="chip<%= initial.cat === c.slug ? ' on' : '' %>" data-cat="<%= c.slug %>" aria-pressed="<%= initial.cat === c.slug %>"><%= c.name %> <i><%= count(c.slug) %></i></button>
+      <% GROUPS.forEach(g => { %>
+      <span class="chip-group"><span class="chip-label"><%= g.name %></span>
+      <% CATEGORIES.filter(c => c.group === g.slug).forEach(c => { const n = count(c.slug); %>
+      <button class="chip<%= n ? '' : ' empty-cat' %><%= g.slug === 'premium' ? ' gold' : '' %><%= initial.cat === c.slug ? ' on' : '' %>" data-cat="<%= c.slug %>" data-name="<%= c.name %>" aria-pressed="<%= initial.cat === c.slug %>"><%= c.name %> <i><%= n || 'soon' %></i></button>
+      <% }) %></span>
       <% }) %>
     </div>
     <div class="cat-tools">
@@ -63,6 +80,11 @@
   </div>
   <div class="more-wrap"><button class="btn btn-ghost" id="more" hidden>Show more</button></div>
   <p class="empty" id="empty" hidden>Nothing matches yet. <button id="reset" class="link">Clear filters</button></p>
+  <div class="cat-soon" id="catSoon" hidden>
+    <b><span id="catSoonName"></span>, coming soon</b>
+    <p>We are adding pieces to this collection. Tell us what you are looking for and we will source it for you.</p>
+    <a class="btn btn-solid" id="catSoonWa" href="<%= wa() %>" target="_blank" rel="noopener">Enquire on WhatsApp</a>
+  </div>
 </section>
 
 <section class="shiv">
@@ -72,7 +94,7 @@
     <h2>Sacred forms for <em>your altar.</em></h2>
     <p>Rudraksha, malas, Shivlings and devotional treasures inspired by the timeless presence of Shiva. Many pieces are sourced to order, so tell us what you seek.</p>
     <div class="shiv-actions">
-      <a class="btn btn-saffron" href="?cat=sacred#catalog" data-cat-jump="sacred">See the collection</a>
+      <a class="btn btn-saffron" href="/shiva/">Enter the Shiva collection</a>
       <a class="btn btn-line" href="<%= wa('Namaste Medhh 🙏 I am looking for Rudraksha / Shivling / sacred items.') %>" target="_blank" rel="noopener">Ask on WhatsApp</a>
     </div>
   </div>

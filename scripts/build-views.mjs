@@ -21,6 +21,11 @@ const LOCALS = [
   'config', 'wa', 'inr', 'markdown', 'excerpt', 'CATEGORIES', 'INTENTIONS', 'path', 'canonical',
   'title', 'description', 'image', 'bodyClass', 'headExtra', 'scripts', 'eager',
   'posts', 'post', 'more', 'page', 'products', 'p', 'related', 'featured', 'testimonials', 'initial',
+  // services, workshops & podcast, Shiva page
+  'GROUPS', 'fmtDate', 'fmtTime', 'mediaUrl', 'banner', 'upcoming', 'comingSoon', 'past', 'podcasts', 'w',
+  'services', 'booking', 'next', 'MUKHI', 'mukhiProduct',
+  // admin
+  'setup', 'login', 'msg', 'tab', 'items', 'adminProducts', 'settings', 'edit', 'categoryList', 'metals', 'staticCount',
 ];
 
 const files = (await walk(root)).sort();

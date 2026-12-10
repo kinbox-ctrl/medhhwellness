@@ -10,6 +10,9 @@ SITE_URL=https://medhhwellness.com
 CHECKOUT_URL=https://medhhwellness.com
 WHATSAPP_NUMBER=919108606669
 
+# /admin password (required to use the admin locally and in production).
+# ADMIN_PASSWORD=choose-a-long-passphrase
+
 # Ask Medhh chatbot (Claude). Without a key the chat widget hands visitors to WhatsApp.
 # ANTHROPIC_API_KEY=sk-ant-...
 # CHAT_MODEL=claude-opus-5-5

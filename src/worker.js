@@ -2,12 +2,16 @@
 // Files in public/ are served by Workers static assets before this code runs; everything else lands here.
 import { config, configure, wa, inr } from './config.js';
 import { ensureStore, store } from './store.js';
-import { CATEGORIES, INTENTIONS } from './catalog.js';
+import { CATEGORIES, GROUPS, INTENTIONS } from './catalog.js';
+import { groupWorkshops, pickBanner, fmtDate, fmtTime, mediaUrl, SERVICES, bookingFor } from './dynamic.js';
+import { handleAdmin, serveMedia } from './admin.js';
+import { MUKHI, mukhiProduct } from './shiva.js';
 import { markdown, excerpt } from './markdown.js';
 import { chatEnabled, cleanHistory, streamChat } from './chat.js';
 import { render } from './views.gen.js';
 
-const HELPERS = { config, wa, inr, markdown, excerpt, CATEGORIES, INTENTIONS };
+const HELPERS = { config, wa, inr, markdown, excerpt, CATEGORIES, GROUPS, INTENTIONS, fmtDate, fmtTime, mediaUrl };
+const bookings = settings => Object.fromEntries(SERVICES.map(s => [s.key, bookingFor(settings, s.key)]));
 const meta = (title, description, image) => ({ title, description, image });
 
 const html = (body, status = 200) => new Response(body, { status, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
@@ -32,6 +36,9 @@ async function route(req, env, ctx, url) {
   const seg = p.split('/').filter(Boolean);
   const method = req.method === 'HEAD' ? 'GET' : req.method;
 
+  if (seg[0] === 'admin') return handleAdmin(req, env, ctx, url, page);
+  if (seg[0] === 'media' && method === 'GET') return (await serveMedia(env, decodeURIComponent(path).replace(/^\/media\//, ''))) ?? notFound();
+
   if (method === 'POST' && p === '/api/chat') {
     if (!chatEnabled(env)) return json({ error: 'offline' }, 503);
     if (Date.now() - hitsReset > 10 * 60_000) { hits.clear(); hitsReset = Date.now(); }
@@ -50,6 +57,7 @@ async function route(req, env, ctx, url) {
   if (p === '/') {
     const { posts, products, testimonials } = s;
     return page('home', {
+      banner: pickBanner(s.workshops), upcoming: groupWorkshops(s.workshops).upcoming,
       ...meta('Medhh Wellness: Meditation, Pranayama, Vedic Nutrition & Spiritual Mentoring',
         'A sanctuary for holistic wellness. Meditation, pranayama, yoga, Vedic nutrition and spiritual mentoring with Monica Sharma.'),
       posts: posts.slice(0, 3), testimonials,
@@ -61,7 +69,7 @@ async function route(req, env, ctx, url) {
       ...meta('Medhh Shop: Natural Crystals, Bracelets, Selenite & Bath Salts',
         `${s.products.length} natural crystals, gemstone bracelets, selenite, Rudraksha and herbal bath salts, chosen with intention.`),
       products: s.products,
-      initial: { cat: url.searchParams.get('cat') || 'all', intent: url.searchParams.get('intent') || '' },
+      initial: { cat: ({ sacred: 'shiva', altar: 'decor' })[url.searchParams.get('cat')] || url.searchParams.get('cat') || 'all', intent: url.searchParams.get('intent') || '' },
     });
   }
   if (p === '/shop' || p === '/shop-with-us') return redirect('/medhh-shop/');
@@ -79,6 +87,26 @@ async function route(req, env, ctx, url) {
     return json(Object.fromEntries(s.products.map(p => [p.id, { n: p.name, p: p.price, i: p.image, s: p.slug, a: p.hue.a, b: p.hue.b, c: p.catName, d: excerpt(p.short || p.description, 260), q: p.priced }])),
       200, { 'Cache-Control': 'public, max-age=300' });
   }
+  if (p === '/services') {
+    const g = groupWorkshops(s.workshops);
+    return page('services', {
+      ...meta('Services & Booking: Meditation, Nutrition & Spiritual Counselling | Medhh', 'Book a nutritionist consultation, spiritual counselling or general counselling with Medhh in a minute, or join meditation classes on WhatsApp.'),
+      services: SERVICES, booking: bookings(s.settings), next: g.upcoming[0] || g.comingSoon[0] || g.podcasts[0] || null,
+    });
+  }
+  if (p === '/workshops' || p === '/podcast') {
+    return page('workshops', {
+      ...meta('Workshops & Podcast | Medhh Wellness', 'Upcoming live workshops, signature sadhana programmes and the Medhh podcast on meditation, pranayama and the inner life.'),
+      ...groupWorkshops(s.workshops),
+    });
+  }
+  if (p === '/shiva' || p === '/rudraksha') {
+    if (p === '/rudraksha') return redirect('/shiva/#mukhi');
+    return page('shiva', {
+      ...meta('Shiva Collection: Rudraksha 1–16 Mukhi, Malas & Shivling | Medhh', 'Rudraksha from one to sixteen mukhi, japa malas, Shivlings and sacred pieces, chosen by hand and energised before dispatch.', '/img/logo.png'),
+      products: s.products.filter(p => p.cats.includes('shiva')), MUKHI, mukhiProduct,
+    });
+  }
   if (p === '/dosha-quiz') {
     return page('dosha', { ...meta('Dosha Quiz: Discover your Ayurvedic constitution | Medhh', 'A 2-minute Ayurvedic quiz to discover whether Vata, Pitta or Kapha leads your constitution, with food, practice and crystal guidance.'), products: s.products });
   }
@@ -87,7 +115,7 @@ async function route(req, env, ctx, url) {
   }
   if (p === '/robots.txt') return text(`User-agent: *\nAllow: /\nSitemap: ${config.siteUrl}/sitemap.xml\n`);
   if (p === '/sitemap.xml' || p === '/wp-sitemap.xml') {
-    const urls = ['/', '/medhh-shop/', '/blogs/', ...s.pages.map(p => `/${p.slug}/`), ...s.posts.map(p => `/${p.slug}/`), ...s.products.map(p => `/product/${p.slug}/`)];
+    const urls = ['/', '/services/', '/workshops/', '/medhh-shop/', '/shiva/', '/blogs/', ...s.pages.map(p => `/${p.slug}/`), ...s.posts.map(p => `/${p.slug}/`), ...s.products.map(p => `/product/${p.slug}/`)];
     return text(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${config.siteUrl}${u}</loc></url>`).join('')}</urlset>`, 'application/xml');
   }
   if (p === '/healthz') return json({ ok: true, source: s.source });
@@ -101,12 +129,14 @@ async function route(req, env, ctx, url) {
     const pg = s.bySlug.page.get(slug);
     if (pg?.slug === 'monicas-spiritual-journey') return page('monica', { ...meta('Meet Monica: Holistic Wellness Mentor & Spiritual Guide | Medhh', excerpt(pg.content, 155), '/img/monica-portrait.webp'), page: pg, testimonials: s.testimonials });
     if (pg?.slug === 'about-medhhyogshala') return page('about', { ...meta('About Medhh: Our Philosophy & Vision | Medhh Wellness', excerpt(pg.content, 155), '/img/about-twist.webp'), page: pg });
-    if (pg) return page('page', { ...meta(pg.title + ' | Medhh Wellness', excerpt(pg.content, 155), pg.image), page: pg });
+    if (pg) return page('page', { ...meta(pg.title + ' | Medhh Wellness', excerpt(pg.content, 155), pg.image), page: pg, booking: bookings(s.settings) });
   }
 
   const to = REDIRECTS[p.replace(/^\//, '')];
   if (to) return redirect(to);
-  return page('404', meta('Page not found | Medhh Wellness', ''), 404);
+  return notFound();
+
+  function notFound() { return page('404', meta('Page not found | Medhh Wellness', ''), 404); }
 }
 
 export default {

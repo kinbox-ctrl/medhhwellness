@@ -6,10 +6,15 @@
 <header class="page-hero<%= policy ? ' slim' : '' %>">
   <p class="eyebrow"><%= policy ? 'Policies' : programme ? 'Practices & programmes' : 'Medhh Wellness' %></p>
   <h1><%= page.title %></h1>
-  <% if (programme) { %>
+  <% if (programme) { const svc = { 'nutrition-counselling': 'nutrition', 'spiritual-mentoring': 'spiritual' }[page.slug]; const bk = svc && booking[svc]; %>
   <div class="hero-actions">
-    <a class="btn btn-solid" href="<%= wa(`Namaste Medhh 🙏 I'd like to join: ${page.title}`) %>" target="_blank" rel="noopener">Enquire about joining</a>
-    <a class="btn btn-ghost" href="/contact-us/">Book a free demo</a>
+    <% if (bk && bk.link) { %>
+      <a class="btn btn-solid" href="<%= bk.link %>" target="_blank" rel="noopener">Book a slot</a>
+      <a class="btn btn-ghost" href="<%= wa(`Namaste Medhh 🙏 I have a question about: ${page.title}`) %>" target="_blank" rel="noopener">Ask on WhatsApp</a>
+    <% } else { %>
+      <a class="btn btn-solid" href="<%= wa(`Namaste Medhh 🙏 I'd like to ${svc ? 'book' : 'join'}: ${page.title}`) %>" target="_blank" rel="noopener"><%= svc ? 'Book on WhatsApp' : 'Enquire about joining' %></a>
+      <a class="btn btn-ghost" href="/services/">All services &amp; booking</a>
+    <% } %>
   </div>
   <% } %>
 </header>

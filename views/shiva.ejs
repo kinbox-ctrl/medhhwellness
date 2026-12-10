@@ -1,0 +1,92 @@
+<%- include('partials/head', { bodyClass: 'inner shiva-page' }) %>
+<%
+  const malas = products.filter(p => /\bmalas?\b/i.test(p.name));
+  const others = products.filter(p => !malas.includes(p));
+  const beads = 54, R = 150;
+%>
+<section class="sv-hero">
+  <div class="sv-stars" aria-hidden="true"></div>
+  <div class="sv-copy">
+    <p class="eyebrow light reveal">Shiva Tattva · <span lang="hi">शिव तत्त्व</span></p>
+    <h1 class="reveal"><span class="sv-mantra" lang="hi">ॐ नमः शिवाय</span><span class="sv-en">Sacred forms for the <em>seeker.</em></span></h1>
+    <p class="lede reveal">Rudraksha from one to sixteen faces, japa malas, Shivlings and devotional pieces. Each bead is chosen by hand and energised with mantra before it reaches you.</p>
+    <div class="sv-actions reveal">
+      <a class="btn btn-saffron" href="#mukhi">Find your Rudraksha ↓</a>
+      <a class="btn btn-line" href="<%= wa('Namaste Medhh 🙏 I am looking for a Rudraksha. Can you guide me?') %>" target="_blank" rel="noopener">Ask Monica on WhatsApp</a>
+    </div>
+  </div>
+  <div class="sv-mala reveal" aria-hidden="true">
+    <svg viewBox="-200 -200 400 400" class="sv-ring">
+      <defs>
+        <radialGradient id="bead" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#c98b5c"/><stop offset=".45" stop-color="#8a5a3b"/><stop offset="1" stop-color="#3a2014"/></radialGradient>
+        <radialGradient id="glow"><stop offset="0" stop-color="#f0a24f" stop-opacity=".55"/><stop offset="1" stop-color="#f0a24f" stop-opacity="0"/></radialGradient>
+      </defs>
+      <circle r="190" fill="url(#glow)"/>
+      <circle r="<%= R %>" fill="none" stroke="#c9a45c" stroke-opacity=".35" stroke-width="1"/>
+      <g class="sv-beads">
+      <% for (let i = 0; i < beads; i++) { const a = i / beads * Math.PI * 2, x = (Math.cos(a) * R).toFixed(1), y = (Math.sin(a) * R).toFixed(1); %>
+        <g transform="translate(<%= x %> <%= y %>) rotate(<%= (i / beads * 360).toFixed(1) %>)"><circle r="8.2" fill="url(#bead)"/><path d="M-6 0h12M-4.5-4.5l9 9M-4.5 4.5l9-9" stroke="#2a160d" stroke-opacity=".45" stroke-width=".9"/></g>
+      <% } %>
+      </g>
+      <g transform="translate(0 <%= R + 26 %>)"><circle r="13" fill="url(#bead)"/><path d="M0 13v26" stroke="#c9a45c" stroke-width="2"/><path d="M-7 39h14l-3 16h-8z" fill="#c9a45c"/></g>
+    </svg>
+    <span class="sv-om" lang="hi">ॐ</span>
+  </div>
+</section>
+
+<div class="sv-strip" aria-hidden="true"><div class="sv-strip-track"><% for (let i = 0; i < 8; i++) { %><span lang="hi">ॐ नमः शिवाय</span><i>✦</i><span>Har Har Mahadev</span><i>✦</i><% } %></div></div>
+
+<section class="sv-mukhi" id="mukhi">
+  <div class="section-head center">
+    <p class="eyebrow light reveal">The Rudraksha guide</p>
+    <h2 class="reveal">One to sixteen <em>faces.</em></h2>
+    <p class="reveal">A Rudraksha’s mukhi are the natural lines running from top to bottom. Tradition links each count to a presiding deity. Tap a bead to see it in the shop, or ask us to source it for you.</p>
+  </div>
+  <ol class="mk-grid">
+    <% MUKHI.forEach(m => { const p = mukhiProduct(products, m.n); %>
+    <li class="mk reveal">
+      <a href="<%= p ? `/product/${p.slug}/` : wa(`Namaste Medhh 🙏 I am looking for a ${m.n} Mukhi Rudraksha.`) %>"<%- p ? '' : ' target="_blank" rel="noopener"' %>>
+        <span class="mk-bead" style="--lines:<%= m.n %>" aria-hidden="true"><i></i></span>
+        <span class="mk-n"><%= m.n %><small>Mukhi</small></span>
+        <span class="mk-d"><%= m.deity %><small lang="hi"><%= m.deva %></small></span>
+        <span class="mk-go"><%= p ? (p.priced ? inr(p.price) : 'Price on request') : 'Enquire →' %></span>
+      </a>
+    </li>
+    <% }) %>
+  </ol>
+  <p class="mk-note">Associations shown are traditional. Ask us about origin and certification for any bead before you buy.</p>
+</section>
+
+<section class="sv-malas">
+  <div class="sv-mala-copy">
+    <p class="eyebrow reveal">For japa</p>
+    <h2 class="reveal">The mala, <em>108 + 1.</em></h2>
+    <p class="reveal">A japa mala holds 108 beads and one guru bead, the sumeru, where the count turns back rather than crossing over. Rudraksha malas carry mantra well and soften with years of use.</p>
+    <a class="btn btn-ghost reveal" href="<%= wa('Namaste Medhh 🙏 I am looking for a Rudraksha mala.') %>" target="_blank" rel="noopener">Ask about malas</a>
+  </div>
+  <div class="grid sv-mala-grid">
+    <% if (malas.length) { malas.forEach(p => { %><%- include('partials/product-card', { p }) %><% }) } else { %>
+      <div class="sv-soon"><b>Malas coming soon</b><p>Tell us the bead size and mukhi you prefer and we will source it.</p></div>
+    <% } %>
+  </div>
+</section>
+
+<section class="sv-coll section">
+  <div class="section-head center"><p class="eyebrow reveal">The collection</p><h2 class="reveal">For your <em>altar.</em></h2></div>
+  <% if (others.length) { %>
+    <div class="grid"><% others.forEach(p => { %><%- include('partials/product-card', { p }) %><% }) %></div>
+  <% } else { %>
+    <div class="sv-soon wide"><b>Shivlings, Karungali &amp; more, coming soon</b><p>Many sacred pieces are sourced to order. Tell us what you seek.</p><a class="btn btn-solid" href="<%= wa('Namaste Medhh 🙏 I am looking for a Shivling / Karungali / sacred item.') %>" target="_blank" rel="noopener">Ask on WhatsApp</a></div>
+  <% } %>
+  <ul class="sv-promise">
+    <li><b>Chosen bead by bead</b>Every piece is inspected by hand.</li>
+    <li><b>Energised with mantra</b>Cleansed and blessed before dispatch.</li>
+    <li><b>Guidance included</b>How to wear, care for and begin your practice.</li>
+  </ul>
+</section>
+
+<section class="sv-shloka">
+  <p lang="hi">कर्पूरगौरं करुणावतारं<br>संसारसारं भुजगेन्द्रहारम्।</p>
+  <p class="sv-tr">Pure as camphor, the embodiment of compassion, the essence of all existence, garlanded with the serpent king.</p>
+</section>
+<%- include('partials/footer', { scripts: '<script src="/js/shop.js" defer></script>' }) %>

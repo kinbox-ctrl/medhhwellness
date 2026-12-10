@@ -1,0 +1,24 @@
+<%
+  const b = banner, dated = b.starts_at && b.status === 'scheduled', podcast = b.kind === 'podcast';
+  const href = b.link || (dated || podcast ? '/workshops/' : wa(`Namaste Medhh 🙏 Please tell me when "${b.title}" opens for booking.`));
+  const ext = /^https?:/.test(href);
+%>
+<section class="wsb<%= b.image ? ' has-img' : '' %>" aria-label="<%= podcast ? 'New podcast episode' : 'Upcoming workshop' %>">
+  <% if (b.image) { %><img class="wsb-bg" src="<%= mediaUrl(b.image) %>" alt="" width="1600" height="700" loading="lazy"><% } %>
+  <div class="wsb-inner">
+    <div class="wsb-date" aria-hidden="true">
+      <% if (dated) { %><small><%= fmtDate(b.starts_at, { month: 'long' }) %></small><b><%= fmtDate(b.starts_at, { day: 'numeric' }) %></b><small><%= fmtDate(b.starts_at, { weekday: 'long' }) %></small>
+      <% } else { %><b class="ico"><%= podcast ? '🎙' : '✦' %></b><small><%= podcast ? 'New episode' : 'Coming soon' %></small><% } %>
+    </div>
+    <div class="wsb-copy">
+      <p class="eyebrow light"><%= podcast ? 'On the Medhh podcast' : dated ? 'Next live workshop' : 'Opening soon' %><%= b.mode ? ' · ' + b.mode : '' %></p>
+      <h2><%= b.title %></h2>
+      <% if (b.summary) { %><p><%= b.summary.length > 180 ? b.summary.slice(0, b.summary.lastIndexOf(' ', 170)) + '…' : b.summary %></p><% } %>
+      <p class="wsb-when"><%= [dated && fmtTime(b.starts_at), b.when_note].filter(Boolean).join(' · ') %></p>
+    </div>
+    <div class="wsb-cta">
+      <a class="btn btn-saffron" href="<%= href %>"<%- ext ? ' target="_blank" rel="noopener"' : '' %>><%= podcast ? 'Listen now' : dated ? 'Reserve your spot' : 'Notify me' %></a>
+      <a class="link light" href="/workshops/">All workshops →</a>
+    </div>
+  </div>
+</section>
