@@ -6,14 +6,14 @@
 <section class="notice<%= b.image ? ' has-img' : '' %>" aria-label="<%= podcast ? 'New podcast episode' : 'Upcoming workshop' %>">
   <div class="wrap notice-in">
     <% if (b.image) { %><img class="notice-img" src="<%= mediaUrl(b.image) %>" alt="" width="320" height="200" loading="lazy"><% } %>
-    <p class="notice-when"><% if (dated) { %><b><%= fmtDate(b.starts_at, { day: 'numeric', month: 'long' }) %></b><span><%= fmtDate(b.starts_at, { weekday: 'long' }) %>, <%= fmtTime(b.starts_at) %></span><% } else { %><b><%= podcast ? 'New episode' : 'Coming soon' %></b><span><%= podcast ? 'The Medhh podcast' : 'Dates open shortly' %></span><% } %></p>
+    <p class="notice-when"><% if (dated) { %><span>Next workshop</span><b><%= fmtDate(b.starts_at, { weekday: 'short' }) %>, <%= fmtDate(b.starts_at, { day: 'numeric', month: 'short' }) %></b><span class="countdown" data-start="<%= b.starts_at %>"><%= fmtTime(b.starts_at) %></span><% } else { %><b><%= podcast ? 'New episode' : 'Coming soon' %></b><span><%= podcast ? 'The Medhh podcast' : 'Dates open shortly' %></span><% } %></p>
     <div class="notice-copy">
       <h2><%= b.title %></h2>
       <p><%= [b.summary && (b.summary.length > 160 ? b.summary.slice(0, b.summary.lastIndexOf(' ', 150)) + '…' : b.summary), [b.when_note, b.mode].filter(Boolean).join(', ')].filter(Boolean).join(' ') %></p>
     </div>
     <p class="notice-cta">
       <a class="btn btn-light" href="<%= href %>"<%- ext ? ' target="_blank" rel="noopener"' : '' %>><%= podcast ? 'Listen now' : dated ? 'Reserve your spot' : 'Notify me' %></a>
-      <a class="link" href="/workshops/">All workshops</a>
+      <a class="link go" href="/workshops/">All workshops</a>
     </p>
   </div>
 </section>

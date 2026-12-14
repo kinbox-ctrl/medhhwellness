@@ -37,7 +37,7 @@
   const stop = msg => {
     clearTimeout(timer); running = false;
     orb.className = 'orb'; label.textContent = 'ready';
-    btn.textContent = 'Begin again'; count.textContent = msg || '';
+    btn.textContent = 'Start again'; count.textContent = msg || '';
   };
   const run = (round, p) => {
     if (round > ROUNDS) return stop('Beautiful. Notice how you feel. ॐ');
