@@ -1,0 +1,33 @@
+// Stand-in product photos from Wikimedia Commons (free licences, credited at /photo-credits).
+// Shown only until a real product photo is uploaded in /admin.
+export default {
+ "Ammonite Fossil": "/img/stones/ammonite-fossil.webp",
+ "Raw Selenite Plate": "/img/stones/raw-selenite-plate.webp",
+ "Pyrite Tumble Stone": "/img/stones/pyrite-tumble-stone.webp",
+ "Selenite Tumble Stone": "/img/stones/selenite-tumble-stone.webp",
+ "Kunzite Tumble Stone": "/img/stones/kunzite-tumble-stone.webp",
+ "Sunstone Tumble Stone": "/img/stones/sunstone-tumble-stone.webp",
+ "Moonstone Tumble Stone": "/img/stones/moonstone-tumble-stone.webp",
+ "Blue Kyanite Tumble Stone": "/img/stones/blue-kyanite-tumble-stone.webp",
+ "Angel Aura Quartz Tumble Stone": "/img/stones/angel-aura-quartz-tumble-stone.webp",
+ "Unakite Tumble Stone": "/img/stones/unakite-tumble-stone.webp",
+ "Jade Tumble Stone": "/img/stones/jade-tumble-stone.webp",
+ "Aquamarine Tumble Stone": "/img/stones/aquamarine-tumble-stone.webp",
+ "Ruby Tumble Stone": "/img/stones/ruby-tumble-stone.webp",
+ "Larimar Tumble Stone": "/img/stones/larimar-tumble-stone.webp",
+ "Garnet Tumble Stone": "/img/stones/garnet-tumble-stone.webp",
+ "Rhodonite Tumble Stone": "/img/stones/rhodonite-tumble-stone.webp",
+ "Labradorite Tumble Stone": "/img/stones/labradorite-tumble-stone.webp",
+ "Hematite Tumble Stone": "/img/stones/hematite-tumble-stone.webp",
+ "Sodalite Tumble Stone": "/img/stones/sodalite-tumble-stone.webp",
+ "Red Jasper Tumble Stone": "/img/stones/red-jasper-tumble-stone.webp",
+ "Lapis Lazuli Tumble Stone": "/img/stones/lapis-lazuli-tumble-stone.webp",
+ "Howlite Tumble Stone": "/img/stones/howlite-tumble-stone.webp",
+ "Carnelian Tumble Stone": "/img/stones/carnelian-tumble-stone.webp",
+ "Green Aventurine Tumble Stone": "/img/stones/green-aventurine-tumble-stone.webp",
+ "Tiger’s Eye Tumble Stone": "/img/stones/tigers-eye-tumble-stone.webp",
+ "Black Tourmaline Tumble Stone": "/img/stones/black-tourmaline-tumble-stone.webp",
+ "Citrine Tumble Stone": "/img/stones/citrine-tumble-stone.webp",
+ "Rose Quartz Tumble Stone": "/img/stones/rose-quartz-tumble-stone.webp",
+ "Amethyst Tumbled Stone": "/img/stones/amethyst-tumbled-stone.webp"
+};

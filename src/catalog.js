@@ -1,3 +1,4 @@
+import STOCK from './stock-images.js';
 // Shop taxonomy. The live WooCommerce categories are inconsistent (e.g. Smoky Quartz under
 // "Towers & Points", 14 of 15 bracelets uncategorised), so scraped products get categories derived
 // from their names. Products added in /admin carry an explicit category instead.
@@ -54,7 +55,7 @@ const cleanName = n => n
   .replace(/\s*\((\d+g)\)/, ' ($1)');
 
 /* illustrative stand-in pictures until real product photos are uploaded in /admin */
-const stockImage = p => /rudraksha\s+mala/i.test(p.name) ? (/108/.test(p.name) ? '/img/mala-108.webp' : '/img/mala-strands.webp') : null;
+const stockImage = p => /rudraksha\s+mala/i.test(p.name) ? (/108/.test(p.name) ? '/img/mala-108.webp' : '/img/mala-strands.webp') : (STOCK[p.name] || null);
 
 export function enrich(p) {
   const hue = HUES.find(h => has(p, h[0]));
