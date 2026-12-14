@@ -1,5 +1,5 @@
 /* Medhh Wellness. One stylesheet for the public site.
-   Palette: warm white, powder pink, pale sage, forest green for actions and one dot of
+   Palette: warm white, powder pink, pale sage, earth brown for buttons and links, charcoal for type and one dot of
    kumkum red. The Shiva page adds vibhuti ash and rudraksha brown.
    Type: Tiro Devanagari Hindi (Latin + Devanagari from one hand) for headings, Mukta for text. */
 
@@ -10,12 +10,12 @@
   --rose: #e5d6d8;
   --wash: #e9eee5;
   --ink: #292b28;
-  --leaf: #46634d;
-  --leaf-deep: #385541;
+  --leaf: #806b56;
+  --leaf-deep: #6a5745;
   --muted: #686b65;
   --line: #ddd9d7;
   --kumkum: #b4281f;
-  --footer: #303b33;
+  --footer: #292b28;
   --ash: #e6e3dc;
   --ash-deep: #d6d2c9;
   --rudra: #5f3a26;
@@ -270,7 +270,7 @@ p:last-child { margin-bottom: 0; }
 .footer a { color: var(--rose); text-decoration: none; }
 .footer a:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
 .foot-social { display: flex; flex-wrap: wrap; gap: 6px 18px; }
-.foot-bottom { max-width: var(--wrap); margin: clamp(40px, 6vw, 72px) auto 0; padding: 22px 0 96px; border-top: 1px solid #69766c; display: flex; justify-content: space-between; gap: 16px; font-size: .92rem; color: #c3cabf; }
+.foot-bottom { max-width: var(--wrap); margin: clamp(40px, 6vw, 72px) auto 0; padding: 22px 0 96px; border-top: 1px solid #55585a; display: flex; justify-content: space-between; gap: 16px; font-size: .92rem; color: #c3cabf; }
 
 /* ---------- floating: WhatsApp and chat ---------- */
 .wa-float { position: fixed; right: 20px; bottom: 84px; z-index: 60; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #fff; color: #1f8f4e; border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(30,33,29,.12); }
@@ -675,11 +675,11 @@ p:last-child { margin-bottom: 0; }
 .pr-breath p { font-size: .98rem; }
 .pr-breath .btn { min-height: 40px; padding: 6px 28px; }
 .home .breath-stage { min-height: 170px; }
-.home .orb { width: 104px; height: 104px; border: 0; background: #c9d8c8; font-size: .95rem; box-shadow: 0 0 0 0 rgba(70,99,77,.22); animation: orbIdle 4.5s ease-in-out infinite; }
-.home .orb.inhale, .home .orb.hold { transform: scale(1.6); background: #b4c8b3; animation: none; box-shadow: 0 0 0 14px rgba(70,99,77,.07); transition: transform 4s ease, background-color 4s ease, box-shadow 4s ease; }
+.home .orb { width: 104px; height: 104px; border: 0; background: #c9d8c8; font-size: .95rem; box-shadow: 0 0 0 0 rgba(128,107,86,.22); animation: orbIdle 4.5s ease-in-out infinite; }
+.home .orb.inhale, .home .orb.hold { transform: scale(1.6); background: #b4c8b3; animation: none; box-shadow: 0 0 0 14px rgba(128,107,86,.07); transition: transform 4s ease, background-color 4s ease, box-shadow 4s ease; }
 .home .orb.inhale span, .home .orb.hold span { transform: scale(.63); }
 .home .orb.exhale { animation: none; transition: transform 6s ease, background-color 6s ease, box-shadow 6s ease; }
-@keyframes orbIdle { 50% { transform: scale(1.07); box-shadow: 0 0 0 12px rgba(70,99,77,0); } }
+@keyframes orbIdle { 50% { transform: scale(1.07); box-shadow: 0 0 0 12px rgba(128,107,86,0); } }
 .home .breath-count { margin-top: 10px; font-size: .92rem; }
 .home .chakra-in { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: clamp(24px, 4vw, 64px); }
 .home .spine { gap: 7px; align-items: center; }
@@ -760,7 +760,7 @@ p:last-child { margin-bottom: 0; }
 .form-compact .btn { justify-self: stretch; align-self: start; }
 .form-compact .form-note { grid-column: 1 / -1; min-height: 0; }
 .form-compact input, .form-compact select, .form-compact textarea { min-height: 44px; transition: border-color .2s, box-shadow .2s; }
-.form input:focus, .form select:focus, .form textarea:focus { box-shadow: 0 0 0 4px rgba(70,99,77,.1); }
+.form input:focus, .form select:focus, .form textarea:focus { box-shadow: 0 0 0 4px rgba(128,107,86,.1); }
 
 @media (max-width: 960px) {
   .practice-2 { grid-template-columns: minmax(0, 1fr); }
