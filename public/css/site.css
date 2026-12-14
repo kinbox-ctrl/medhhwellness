@@ -1346,3 +1346,14 @@ p:last-child { margin-bottom: 0; }
 .altar-all { font-size: 1.2rem; }
 @media (min-width: 720px) { .altar-all { position: absolute; right: 0; top: 14px; } }
 @media (max-width: 900px) { .sv-mala .sv-split { grid-template-columns: minmax(0, 1fr); padding-inline: var(--gutter); } }
+
+/* Shiva hero on the supplied artwork */
+.sv-hero { min-height: min(56.3vw, 880px); display: flex; flex-direction: column; justify-content: center; padding-block: clamp(28px, 4vw, 70px) clamp(60px, 9vw, 150px); background: #f6ecd6 url(/img/shiva-hero.webp) center bottom / cover no-repeat; }
+.sv-hero .tripundra { margin-top: 0; }
+.sv-hero .sv-hero-in { max-width: min(820px, 54vw); }
+.sv-hero .lede { text-shadow: 0 0 14px #f6ecd6, 0 0 6px #f6ecd6; }
+@media (max-width: 860px) {
+  .sv-hero { min-height: 0; background-size: auto 100%; background-position: 38% bottom; }
+  .sv-hero::before { content: ''; position: absolute; inset: 0; background: rgba(246,236,214,.62); }
+  .sv-hero .sv-hero-in { max-width: none; }
+}
