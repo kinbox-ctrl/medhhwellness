@@ -1245,3 +1245,25 @@ p:last-child { margin-bottom: 0; }
 .offer-title-left::before { content: none; }
 @media (min-width: 1100px) { .says-head .ws-all { top: 50%; bottom: auto; transform: translateY(-50%); } .says-head .ws-all:hover { transform: translateY(calc(-50% - 2px)); } }
 @media (max-width: 860px) { .home .says .quote:first-child { padding-left: 62px; } }
+
+/* ================= real leaf cut-outs, gently swaying ================= */
+.home .hero-bg, .practices, .pr-breathe { position: relative; overflow: hidden; }
+.leafy { position: absolute; top: 0; z-index: 0; pointer-events: none; user-select: none; height: auto; filter: drop-shadow(0 14px 18px rgba(60,70,40,.16)); }
+.leafy-r { right: 0; transform-origin: 100% 0; }
+.leafy-l { left: 0; transform-origin: 0 0; }
+.fx .leafy-r { animation: swayR 6.5s ease-in-out infinite alternate; }
+.fx .leafy-l { animation: swayL 7.5s ease-in-out infinite alternate; }
+@keyframes swayR { from { transform: rotate(-1.6deg) translateY(-2px); } to { transform: rotate(2.2deg) translateY(3px); } }
+@keyframes swayL { from { transform: rotate(1.4deg) translateY(-2px); } to { transform: rotate(-2deg) translateY(3px); } }
+.home .hero-bg > .leafy-r { width: clamp(170px, 19vw, 340px); z-index: 3; }
+.practices > .leafy-l { width: clamp(150px, 19vw, 340px); opacity: .95; }
+.practices > .leafy-r { width: clamp(130px, 15vw, 270px); opacity: .55; filter: blur(3px); }
+.pr-breathe > .leafy-r { width: clamp(130px, 34%, 300px); }
+.home .hero-bg > .wrap, .home .hero-bg > section, .home .hero-bg > nav { position: relative; z-index: 2; }
+@media (max-width: 720px) { .practices > .leafy-r { display: none; } .practices > .leafy-l { width: 120px; opacity: .6; } .pr-breathe > .leafy-r { opacity: .6; } }
+@media (max-width: 1480px) {
+  .home .ws-home .row-body { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .home .ws-home .row, .home .ws-home .row:hover { grid-template-columns: 96px minmax(0, 1fr) minmax(0, 190px) auto; }
+}
+@media (max-width: 1240px) { .home .ws-home .row, .home .ws-home .row:hover { grid-template-columns: 90px minmax(0, 1fr) auto; } }
+@media (max-width: 720px) { .home .ws-home .row, .home .ws-home .row:hover { grid-template-columns: 70px minmax(0, 1fr); } }
