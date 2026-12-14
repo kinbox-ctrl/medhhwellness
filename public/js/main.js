@@ -166,3 +166,17 @@
     window.open('https://wa.me/919108606669?text=' + encodeURIComponent(text), '_blank', 'noopener');
   });
 })();
+
+// A product photo that fails to load shows the soft placeholder instead of a broken image.
+(() => {
+  const swap = img => {
+    if (img.dataset.fb) return; img.dataset.fb = 1;
+    const s = document.createElement('span'); s.className = 'gem'; s.setAttribute('aria-hidden', 'true');
+    img.replaceWith(s);
+  };
+  const scan = () => document.querySelectorAll('.pc-img img, .product-media img').forEach(img => {
+    if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) swap(img);
+    else img.addEventListener('error', () => swap(img), { once: true });
+  });
+  scan(); document.addEventListener('DOMContentLoaded', scan);
+})();
