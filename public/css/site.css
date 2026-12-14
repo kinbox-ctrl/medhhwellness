@@ -1357,3 +1357,9 @@ p:last-child { margin-bottom: 0; }
   .sv-hero::before { content: ''; position: absolute; inset: 0; background: rgba(246,236,214,.62); }
   .sv-hero .sv-hero-in { max-width: none; }
 }
+
+/* breathing card: supplied stones, lotus and leaves */
+.pr-breathe { background: linear-gradient(180deg, #f0eee2 0%, #e9eadc 62%, #dfe3d3 100%); }
+.zen-photo { position: absolute; right: 0; top: 0; z-index: 0; height: 100%; width: auto; max-width: 46%; object-fit: cover; object-position: right center; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 34%); mask-image: linear-gradient(90deg, transparent 0%, #000 34%); }
+.home .pr-text { max-width: min(34em, 62%); }
+@media (max-width: 720px) { .zen-photo { max-width: 60%; opacity: .45; } .home .pr-text { max-width: none; } }

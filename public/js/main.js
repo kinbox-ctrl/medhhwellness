@@ -34,21 +34,65 @@
   const phases = [['inhale', 'breathe in', 4], ['hold', 'hold', 4], ['exhale', 'let go', 6]];
   const ROUNDS = 5;
   let timer = null, running = false;
+  /* soft breath sound (shaped noise) and a calm spoken cue */
+  let ac = null, breathGain = null, breathFilter = null;
+  const audioOn = () => {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!ac) {
+      ac = new AC();
+      const len = ac.sampleRate * 2, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.04 * w) / 1.04; d[i] = last * 3.2 + w * 0.05; }
+      const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+      breathFilter = ac.createBiquadFilter(); breathFilter.type = 'bandpass'; breathFilter.Q.value = 0.7; breathFilter.frequency.value = 400;
+      breathGain = ac.createGain(); breathGain.gain.value = 0;
+      src.connect(breathFilter); breathFilter.connect(breathGain); breathGain.connect(ac.destination); src.start();
+    }
+    if (ac.state === 'suspended') ac.resume();
+  };
+  const breathSound = (cls, secs) => {
+    if (!ac) return;
+    const t = ac.currentTime, g = breathGain.gain, f = breathFilter.frequency;
+    g.cancelScheduledValues(t); f.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t); f.setValueAtTime(f.value, t);
+    if (cls === 'inhale') { g.linearRampToValueAtTime(0.16, t + secs * 0.8); g.linearRampToValueAtTime(0.03, t + secs); f.linearRampToValueAtTime(1300, t + secs); }
+    else if (cls === 'exhale') { g.linearRampToValueAtTime(0.2, t + 0.7); g.linearRampToValueAtTime(0, t + secs); f.setValueAtTime(900, t); f.exponentialRampToValueAtTime(260, t + secs); }
+    else { g.linearRampToValueAtTime(0, t + 0.5); }
+  };
+  let voice = null;
+  const pickVoice = () => {
+    if (!('speechSynthesis' in window)) return;
+    const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
+    voice = vs.find(v => /natural|aria|jenny|sonia|neerja|samantha|female|zira|google uk english female/i.test(v.name)) || vs[0] || null;
+  };
+  if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.addEventListener('voiceschanged', pickVoice); }
+  const say = txt => {
+    if (!('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(txt);
+    if (voice) u.voice = voice;
+    u.rate = 0.72; u.pitch = 0.9; u.volume = 0.75;
+    speechSynthesis.speak(u);
+  };
+  const cues = { inhale: 'Breathe in', hold: 'Hold', exhale: 'And slowly, breathe out' };
   const stop = msg => {
     clearTimeout(timer); running = false;
+    breathSound('hold', 0); if ('speechSynthesis' in window) speechSynthesis.cancel();
     orb.className = 'orb'; label.textContent = 'ready';
     btn.textContent = 'Start again'; count.textContent = msg || '';
   };
   const run = (round, p) => {
-    if (round > ROUNDS) return stop('Beautiful. Notice how you feel. ॐ');
+    if (round > ROUNDS) { stop('Beautiful. Notice how you feel. ॐ'); say('Beautiful. Notice how you feel.'); return; }
     const [cls, txt, secs] = phases[p];
     orb.className = 'orb ' + cls; label.textContent = txt;
     count.textContent = `Breath ${round} of ${ROUNDS}`;
+    breathSound(cls, secs); say(cues[cls]);
     timer = setTimeout(() => p === 2 ? run(round + 1, 0) : run(round, p + 1), secs * 1000);
   };
   btn.addEventListener('click', () => {
     if (running) return stop('Paused. Come back whenever you like.');
-    running = true; btn.textContent = 'Pause'; run(1, 0);
+    running = true; btn.textContent = 'Pause'; audioOn(); run(1, 0);
   });
   }
 
