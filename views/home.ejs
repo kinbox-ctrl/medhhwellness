@@ -139,23 +139,6 @@
   </div>
 </section>
 
-<section class="section wrap" id="journal">
-  <header class="head head-split">
-    <h2>From the journal</h2>
-    <a href="/blogs/" class="link go">All articles</a>
-  </header>
-  <div class="posts">
-    <% posts.forEach(p => { %>
-    <a class="post" href="/<%= p.slug %>/">
-      <% if (p.image) { %><img src="<%= p.image %>" alt="" loading="lazy"><% } %>
-      <div><h3><%= p.title %></h3>
-      <p><%= excerpt(p.content, 80) %></p>
-      <span class="link go">Read more</span></div>
-    </a>
-    <% }) %>
-  </div>
-</section>
-
 <section class="contact" id="contact">
   <div class="wrap contact-in">
     <div>
