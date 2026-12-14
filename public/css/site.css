@@ -1399,3 +1399,45 @@ p:last-child { margin-bottom: 0; }
 .home .chakra-card .chakra-cta { white-space: normal; padding: 8px 24px; text-align: left; }
 .home .chakra-card h3 { font-size: clamp(1.7rem, 2.4vw, 2.7rem); }
 .home .breath-count { max-width: 16em; }
+
+/* Shiva hero blends into the next section */
+.sv-hero::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: clamp(60px, 9vw, 150px); background: linear-gradient(180deg, rgba(246,236,220,0), #f6ecdc); pointer-events: none; }
+.mk-sec { background: radial-gradient(60% 30% at 50% 100%, #e6e1cf 0%, rgba(230,225,207,0) 70%), linear-gradient(180deg, #f6ecdc 0%, #f8f1e4 60%, #f3ecdd 100%); margin-top: -1px; }
+.mk-sec > .leafy { display: none; }
+/* Rudraksha list: no overlaps */
+.mk-panel .mk-list a { grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; background-size: 100% 1px; }
+.mk-panel .mk-n { min-width: 92px; }
+.mk-panel .mk-d { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .9em; line-height: 1.25; }
+.mk-panel .mk-d small { margin-left: 0; white-space: normal; }
+.mk-panel .mk-go { white-space: nowrap; }
+.mk-panel .mk-list a:hover { transform: none; }
+.mk-panel .mk-list li { padding-inline: 6px; }
+/* chakra card, wide, per mockup */
+.practice-2 { grid-template-columns: minmax(0, 1fr); }
+.home .pr-col, .home .pr-col + .pr-col { min-height: 0; }
+.pr-chakra { background: radial-gradient(45% 60% at 0% 100%, #f8d3a6 0%, rgba(248,211,166,0) 70%), radial-gradient(40% 60% at 100% 85%, #f9cdb4 0%, rgba(249,205,180,0) 70%), radial-gradient(35% 40% at 75% 20%, #fbe0c2 0%, rgba(251,224,194,0) 70%), #fdf3e3; }
+.pr-chakra > .leafy-r { width: clamp(110px, 17%, 260px); }
+.home .chakra-in { grid-template-columns: auto clamp(170px, 24vw, 400px) minmax(0, 1fr); gap: clamp(18px, 3vw, 56px); }
+.home .spine { gap: 10px; }
+.home .spine::before { width: 2px; top: -6px; bottom: -14px; background: linear-gradient(180deg, #4d4a2a, #7d8a3a 50%, #b8892a); }
+.home .ck { width: clamp(34px, 3.2vw, 52px); height: clamp(34px, 3.2vw, 52px); padding: 0; border: 0; border-radius: 50%; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c) 82%, #fff), var(--c) 70%); box-shadow: none; font-size: 0; opacity: 1; filter: none; cursor: pointer; transition: transform .35s cubic-bezier(.3,1.5,.5,1), box-shadow .35s; }
+.home .ck:hover { transform: scale(1.1); }
+.home .ck[aria-selected="true"] { transform: scale(1.12); box-shadow: 0 0 0 3px #fff7e8, 0 0 0 4px color-mix(in srgb, var(--c) 60%, #fff), 0 0 18px color-mix(in srgb, var(--c) 55%, transparent); }
+.home .chakra-card { min-height: 0; padding-left: clamp(22px, 3vw, 52px); }
+.home .chakra-card h3 { font-size: clamp(2rem, 4vw, 4.2rem); font-weight: 500; }
+.home .chakra-card p#cDesc { max-width: 40em; font-size: clamp(1.05rem, 1.45vw, 1.5rem); }
+.chakra-facts dt { font-size: clamp(.98rem, 1.2vw, 1.25rem); }
+.chakra-facts dd { font-size: clamp(1.1rem, 1.35vw, 1.4rem); }
+.chakra-facts div { padding-right: clamp(16px, 2.4vw, 40px); }
+.chakra-facts div + div { padding-left: clamp(16px, 2.4vw, 40px); }
+.home .chakra-card .chakra-cta { white-space: nowrap; min-height: clamp(54px, 4.4vw, 74px); padding: 8px clamp(26px, 3vw, 52px); font-size: clamp(1.05rem, 1.5vw, 1.6rem); background: #5f6b1c; border-color: #5f6b1c; }
+.pr-breathe { min-height: 0; }
+.home .pr-breath { max-width: 640px; }
+@media (max-width: 860px) {
+  .home .chakra-in { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  .home .spine { flex-direction: row-reverse; justify-content: flex-end; gap: 8px; }
+  .home .spine::before { left: 6px; right: 6px; top: 50%; bottom: auto; width: auto; height: 2px; }
+  .chakra-sym { max-width: 240px; }
+  .home .chakra-card { padding-left: 0; border-left: 0; }
+  .home .chakra-card .chakra-cta { white-space: normal; }
+}
