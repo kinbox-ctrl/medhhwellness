@@ -6,17 +6,21 @@
   const intro = sections.find(s => /about/i.test(s.h)) || sections[0];
   const rest = sections.filter(s => s !== intro);
 %>
-<header class="page-hero">
-  <h1><%= page.title.replace(/&/, '&') %></h1>
+<header class="page-hero ph-art">
+  <img class="leafy leafy-l" src="/img/leaves-left.webp" alt="" width="810" height="570">
+  <img class="leafy leafy-r" src="/img/leaves-right.webp" alt="" width="549" height="640">
+  <div class="ph-in">
+  <h1><%= page.title.replace(/&amp;/, '&') %></h1>
   <p class="lede">Medhā means wisdom, and is a name of Saraswati. Medhh is a place for self-discovery, healing and steady practice.</p>
+  </div>
 </header>
 
-<section class="wrap split">
+<section class="wrap split ab-split">
   <img src="/img/about-twist.webp" alt="Monica in a reclining twist beneath an old tree" width="1000" height="667">
   <div class="prose"><h2><%= intro.h %></h2><%- markdown(intro.md) %></div>
 </section>
 
-<section class="section section-wash">
+<section class="section section-wash ab-mv">
   <div class="wrap cols">
     <% rest.forEach(s => { %>
     <article><h2><%= s.h %></h2><div class="prose"><%- markdown(s.md) %></div></article>

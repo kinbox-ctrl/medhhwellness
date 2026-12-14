@@ -53,7 +53,7 @@ const cleanName = n => n
   .replace(/Tiger EyeBracelet/, 'Tiger Eye Bracelet')
   .replace(/\s*\((\d+g)\)/, ' ($1)');
 
-/* free-licence stand-in photos (Wikimedia Commons, CC BY-SA 4.0) until real product photos are uploaded */
+/* illustrative stand-in pictures until real product photos are uploaded in /admin */
 const stockImage = p => /rudraksha\s+mala/i.test(p.name) ? (/108/.test(p.name) ? '/img/mala-108.webp' : '/img/mala-strands.webp') : null;
 
 export function enrich(p) {

@@ -5,9 +5,13 @@
 %>
 <script type="application/ld+json"><%- JSON.stringify({ '@context': 'https://schema.org', '@type': 'ItemList', itemListElement: products.filter(p => p.priced).map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${config.siteUrl}/product/${p.slug}/` })) }) %></script>
 
-<header class="page-hero">
+<header class="page-hero ph-art">
+  <img class="leafy leafy-l" src="/img/leaves-left.webp" alt="" width="810" height="570">
+  <img class="leafy leafy-r" src="/img/leaves-right.webp" alt="" width="549" height="640">
+  <div class="ph-in">
   <h1>The Medhh shop</h1>
   <p class="lede">Natural crystals, gemstone bracelets, selenite, Rudraksha and herbal bath salts. Each piece is chosen with intention, cleansed before it leaves us and delivered across India.</p>
+</div>
 </header>
 
 <section class="wrap collections" aria-label="Collections">

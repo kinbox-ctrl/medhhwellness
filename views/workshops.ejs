@@ -1,7 +1,12 @@
 <%- include('partials/head', { bodyClass: 'inner' }) %>
-<header class="page-hero">
+<header class="page-hero ph-art">
+  <img class="leafy leafy-l" src="/img/leaves-left.webp" alt="" width="810" height="570">
+  <img class="leafy leafy-r" src="/img/leaves-right.webp" alt="" width="549" height="640">
+  <img class="ph-pic" src="/img/art-podcast.webp" alt="" width="1140" height="554">
+  <div class="ph-in">
   <h1>Workshops and podcast</h1>
   <p class="lede">Live workshops in small groups, signature programmes and conversations from the Medhh podcast. New dates appear here first.</p>
+</div>
 </header>
 
 <section class="wrap ws-page">
@@ -12,7 +17,7 @@
     <% } else { %>
       <div class="soon">
         <p>No dates are open right now. The next workshop is announced here and on WhatsApp first.</p>
-        <a class="btn btn-ghost" href="<%= wa('Namaste Medhh 🙏 Please let me know when the next workshop opens.') %>" target="_blank" rel="noopener">Tell me when dates open</a>
+        <a class="btn btn-solid" href="<%= wa('Namaste Medhh 🙏 Please let me know when the next workshop opens.') %>" target="_blank" rel="noopener">Tell me when dates open</a>
       </div>
     <% } %>
 

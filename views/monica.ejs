@@ -11,6 +11,8 @@
     ['path-nutrition.webp', 'A gentle seated stretch', 900, 600],
   ];
 %>
+<div class="mon-top">
+<img class="leafy leafy-l" src="/img/leaves-left.webp" alt="" width="810" height="570">
 <section class="wrap mon-hero">
   <div>
     <h1>Monica Sharma</h1>
@@ -25,7 +27,7 @@
   <img src="/img/monica-portrait.webp" alt="Monica in white, eyes closed, hand on heart" width="1100" height="1033" fetchpriority="high">
 </section>
 
-<section class="section wrap">
+<section class="section wrap mon-gal">
   <header class="head"><h2>In practice</h2></header>
   <div class="gallery">
     <% gallery.forEach(([f, c, iw, ih]) => { %>
@@ -33,6 +35,7 @@
     <% }) %>
   </div>
 </section>
+</div>
 
 <% if (voices.length) { %>
 <section class="section section-wash">

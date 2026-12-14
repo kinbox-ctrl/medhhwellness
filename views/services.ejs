@@ -1,7 +1,11 @@
 <%- include('partials/head', { bodyClass: 'inner' }) %>
-<header class="page-hero">
+<header class="page-hero ph-art">
+  <img class="leafy leafy-l" src="/img/leaves-left.webp" alt="" width="810" height="570">
+  <img class="leafy leafy-r" src="/img/leaves-right.webp" alt="" width="549" height="640">
+  <div class="ph-in">
   <h1>Services and booking</h1>
   <p class="lede">Pick a time that suits you and book it in a minute. Your confirmation and video link arrive by email straight away. If you would rather talk first, message us on WhatsApp.</p>
+</div>
 </header>
 
 <section class="wrap svc-list" id="book">
@@ -10,17 +14,17 @@
     <div class="svc-text">
       <h2><%= s.name %> <span lang="hi"><%= s.deva %></span></h2>
       <p><%= s.blurb %></p>
-      <% if (s.page) { %><p><a class="link" href="<%= s.page %>">About this practice</a></p><% } %>
+      <% if (s.page) { %><p><a class="link go" href="<%= s.page %>">About this practice</a></p><% } %>
     </div>
     <div class="svc-book">
       <% if (b.link && !s.whatsappOnly) { %>
-        <a class="btn btn-solid" href="<%= b.link %>" target="_blank" rel="noopener">Book a slot</a>
+        <a class="btn btn-solid btn-go" href="<%= b.link %>" target="_blank" rel="noopener">Book a slot</a>
         <p class="fine"><%= b.note || 'Instant confirmation, with a video link by email.' %></p>
       <% } else if (s.whatsappOnly) { %>
-        <a class="btn btn-solid" href="<%= wa(`Namaste Medhh 🙏 I'd like to join meditation classes. My level and preferred timings:`) %>" target="_blank" rel="noopener">Message us on WhatsApp</a>
+        <a class="btn btn-solid btn-go" href="<%= wa(`Namaste Medhh 🙏 I'd like to join meditation classes. My level and preferred timings:`) %>" target="_blank" rel="noopener">Message us on WhatsApp</a>
         <p class="fine">We reply personally and match you to a batch.</p>
       <% } else { %>
-        <a class="btn btn-solid" href="<%= wa(`Namaste Medhh 🙏 I'd like to book a ${s.name.toLowerCase()} session.`) %>" target="_blank" rel="noopener">Book on WhatsApp</a>
+        <a class="btn btn-solid btn-go" href="<%= wa(`Namaste Medhh 🙏 I'd like to book a ${s.name.toLowerCase()} session.`) %>" target="_blank" rel="noopener">Book on WhatsApp</a>
         <p class="fine"><%= b.note || 'We confirm a time and send your video link.' %></p>
       <% } %>
     </div>
