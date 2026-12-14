@@ -14,6 +14,6 @@
     <% if (r.summary) { %><p><%= r.summary %></p><% } %>
     <% if (r.when_note || r.mode) { %><p class="row-meta"><%= [r.when_note, r.mode].filter(Boolean).join(', ') %></p><% } %>
   </div>
-  <% if (r.image) { %><img class="row-img" src="<%= mediaUrl(r.image) %>" alt="" loading="lazy" width="160" height="110"><% } %>
+  <% if (r.image) { %><img class="row-img" src="<%= mediaUrl(r.image) %>" alt="" loading="lazy" width="160" height="110" onerror="this.remove()"><% } %>
   <% if (!locals.isPast) { %><a class="btn <%= dated ? 'btn-solid' : 'btn-ghost' %> row-go" href="<%= href %>" target="_blank" rel="noopener"><%= action %><span class="sr-only">: <%= r.title %></span></a><% } %>
 </article>

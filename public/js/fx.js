@@ -49,22 +49,24 @@
     tick();
   });
 
-  /* chakras: step through them until the visitor takes over */
+  /* chakras: step through them on their own; a click pauses for a few seconds, then it carries on */
   const spine = document.getElementById('spine');
   if (spine && !reduced) {
-    let auto = true, i = 3, seen = false;
-    const stop = () => { auto = false; };
-    spine.addEventListener('click', e => { if (e.isTrusted) stop(); });
-    spine.addEventListener('keydown', stop);
-    const card = document.getElementById('chakraCard');
-    card.addEventListener('pointerenter', () => { seen = false; });
-    card.addEventListener('pointerleave', () => { seen = true; });
-    new IntersectionObserver(es => { seen = es[0].isIntersecting; }, { threshold: .4 }).observe(spine);
+    let i = 3, seen = true, hold = 0;
+    const btns = () => [...spine.children];
+    spine.addEventListener('click', e => {
+      const n = btns().indexOf(e.target.closest('.ck'));
+      if (n >= 0) i = n;
+      if (e.isTrusted) hold = Date.now() + 7000;
+    });
+    spine.addEventListener('keydown', () => { hold = Date.now() + 7000; });
+    if ('IntersectionObserver' in window) new IntersectionObserver(es => { seen = es[0].isIntersecting; }, { threshold: 0 }).observe(spine);
     setInterval(() => {
-      if (!auto || !seen || document.hidden || !spine.children.length) return;
-      i = (i + 1) % spine.children.length;
-      spine.children[i].click();
-    }, 3800);
+      const all = btns();
+      if (!seen || document.hidden || !all.length || Date.now() < hold) return;
+      i = (i + 1) % all.length;
+      all[i].click();
+    }, 3200);
   }
 
   if (reduced || !('IntersectionObserver' in window)) return;
