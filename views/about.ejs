@@ -7,40 +7,34 @@
   const rest = sections.filter(s => s !== intro);
 %>
 <header class="page-hero">
-  <p class="eyebrow">About Medhh · मेधा</p>
   <h1><%= page.title.replace(/&/, '&') %></h1>
-  <p class="lede">Named for Saraswati, the goddess of wisdom: a sanctuary for self-discovery, healing and holistic transformation.</p>
+  <p class="lede">Medhā means wisdom, and is a name of Saraswati. Medhh is a place for self-discovery, healing and steady practice.</p>
 </header>
 
-<div class="ab-strip">
-  <figure class="reveal"><img src="/img/workshops-monica.webp" alt="Monica meditating in a garden, seen from behind" width="1000" height="1500"></figure>
-  <figure class="reveal"><img src="/img/path-mentoring.webp" alt="Monica seated in meditation with hand on heart" width="900" height="600"></figure>
-  <figure class="reveal"><img src="/img/monica-nadi.webp" alt="Monica practising pranayama on the grass" width="800" height="1200"></figure>
-</div>
-
-<section class="ab-intro">
-  <figure class="ab-photo reveal"><img src="/img/about-twist.webp" alt="Monica in a reclining twist beneath an old tree" loading="lazy" width="1000" height="667"><span class="about-badge"><b>Mind</b> · Body · Soul</span></figure>
-  <div class="prose reveal"><h2><%= intro.h %></h2><%- markdown(intro.md) %></div>
+<section class="wrap split">
+  <img src="/img/about-twist.webp" alt="Monica in a reclining twist beneath an old tree" width="1000" height="667">
+  <div class="prose"><h2><%= intro.h %></h2><%- markdown(intro.md) %></div>
 </section>
 
-<section class="ab-cards">
-  <% rest.forEach((s, i) => { %>
-  <article class="ab-card reveal"><span class="ab-n"><%= ['I','II','III','IV'][i] %></span><h2><%= s.h %></h2><div class="prose"><%- markdown(s.md) %></div></article>
-  <% }) %>
+<section class="section section-wash">
+  <div class="wrap cols">
+    <% rest.forEach(s => { %>
+    <article><h2><%= s.h %></h2><div class="prose"><%- markdown(s.md) %></div></article>
+    <% }) %>
+  </div>
 </section>
 
-<section class="ab-founder reveal">
+<section class="section wrap split split-rev">
   <img src="/img/monica-portrait.webp" alt="Monica, founder of Medhh" loading="lazy" width="1100" height="1033">
   <div>
-    <p class="eyebrow light">The founder</p>
-    <h2>Meet <em>Monica</em></h2>
-    <p>A former corporate professional who turned toward a life of healing, mindfulness and spiritual transformation. Today she guides seekers through self-discovery, inner healing and energetic alignment.</p>
-    <a class="btn btn-saffron" href="/monicas-spiritual-journey/">Read her journey →</a>
+    <h2>Meet Monica</h2>
+    <p>A former corporate professional who turned toward a life of healing, mindfulness and spiritual practice. Today she guides seekers through self-discovery, inner healing and energetic alignment.</p>
+    <p class="actions"><a class="btn btn-ghost" href="/monicas-spiritual-journey/">Read her journey</a></p>
   </div>
 </section>
 
 <section class="cta-band">
-  <h2>Your journey to healing <em>starts here.</em></h2>
-  <a class="btn btn-solid" href="<%= wa('Namaste Medhh 🙏 I would like to book a session.') %>" target="_blank" rel="noopener">Book on WhatsApp</a>
+  <h2>Begin with a conversation</h2>
+  <a class="btn btn-light" href="<%= wa('Namaste Medhh 🙏 I would like to book a session.') %>" target="_blank" rel="noopener">Book on WhatsApp</a>
 </section>
 <%- include('partials/footer') %>

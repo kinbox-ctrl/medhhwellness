@@ -14,7 +14,7 @@
     <div class="sheet" id="cart" hidden>
       <div class="sheet-scrim" data-close></div>
       <aside class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="cartTitle">
-        <header class="sheet-head"><h2 id="cartTitle">Your <em>ritual</em> bag</h2><button class="sheet-x" data-close aria-label="Close cart">×</button></header>
+        <header class="sheet-head"><h2 id="cartTitle">Your bag</h2><button class="sheet-x" data-close aria-label="Close cart">×</button></header>
         <div class="cart-free" id="cartFree"></div>
         <ul class="cart-list" id="cartList"></ul>
         <footer class="cart-foot" id="cartFoot">
@@ -59,10 +59,10 @@
           <div class="qty"><button data-q="-1" data-id="${x.id}" aria-label="Decrease">−</button><span>${x.q}</span><button data-q="1" data-id="${x.id}" aria-label="Increase">+</button></div></div>
         <button class="ci-x" data-rm="${x.id}" aria-label="Remove ${esc(p.n)}">×</button>
       </li>`;
-    }).join('') : `<li class="cart-empty"><span class="gem" style="--a:#f0a24f;--b:#b5563a"></span><p>Your bag is waiting for its first stone.</p><a class="btn btn-ghost" href="/medhh-shop/">Explore the shop</a></li>`;
+    }).join('') : `<li class="cart-empty"><span class="gem" style="--a:#f0a24f;--b:#b5563a"></span><p>Your bag is empty.</p><a class="btn btn-ghost" href="/medhh-shop/">Browse the shop</a></li>`;
     $('#cartTotal').textContent = inr(total);
     $('#cartFoot').hidden = !cart.length;
-    $('#cartFree').innerHTML = cart.length ? '<p>✦ Every piece is cleansed and packed by hand before it leaves us.</p>' : '';
+    $('#cartFree').innerHTML = cart.length ? '<p>Every piece is cleansed and packed by hand before it leaves us.</p>' : '';
     const msg = ['Namaste Medhh 🙏 I would like to order:', '', ...cart.map(x => `• ${cat[x.id].n} × ${x.q}  (${inr(cat[x.id].p * x.q)})`), '', `Subtotal: ${inr(total)}`, '', 'Name:', 'Delivery address & PIN:'].join('\n');
     $('#cartGo').href = `https://wa.me/${WA}?text=${encodeURIComponent(msg)}`;
   }
@@ -74,7 +74,7 @@
     line ? line.q++ : cart.push({ id, q: 1 });
     save();
     fly(from, cat[id]);
-    toast(`<b>${esc(cat[id].n)}</b> added to your bag · <button data-open-cart>View</button>`);
+    toast(`<b>${esc(cat[id].n)}</b> added to your bag <button data-open-cart>View bag</button>`);
   }
 
   // a small gem flies from the button to the bag icon
@@ -96,7 +96,7 @@
       <div class="qv-info"><p class="eyebrow">${esc(p.c)}</p><h2 id="qvName">${esc(p.n)}</h2>
         <p class="qv-price">${p.q ? inr(p.p) : 'Price on request'}</p><p class="qv-d">${esc(p.d)}</p>
         <div class="qv-actions">${p.q ? `<button class="btn btn-solid" data-add="${id}">Add to bag</button>` : `<a class="btn btn-solid" target="_blank" rel="noopener" href="https://wa.me/${WA}?text=${encodeURIComponent('Namaste Medhh 🙏 I would like to know the price of: ' + p.n)}">Enquire</a>`}
-        <a class="link" href="/product/${p.s}/">Full details →</a></div></div>`;
+        <a class="link" href="/product/${p.s}/">Full details</a></div></div>`;
     open('#qv');
   }
 

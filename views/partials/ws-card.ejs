@@ -3,17 +3,17 @@
   const action = podcast ? 'Listen' : dated ? 'Register' : 'Notify me';
   const href = r.link || wa(podcast ? `Namaste Medhh 🙏 Where can I listen to "${r.title}"?` : dated ? `Namaste Medhh 🙏 I'd like to register for "${r.title}" on ${fmtDate(r.starts_at)}.` : `Namaste Medhh 🙏 Please tell me when "${r.title}" opens for booking.`);
 %>
-<article class="wsc<%= podcast ? ' pod' : '' %><%= dated ? '' : ' soon' %><%= locals.isPast ? ' past' : '' %>">
-  <div class="wsc-date" aria-hidden="true">
-    <% if (podcast) { %><span class="wsc-ico">🎙</span><small>Episode</small>
-    <% } else if (dated) { %><small><%= fmtDate(r.starts_at, { month: 'short' }) %></small><b><%= fmtDate(r.starts_at, { day: 'numeric' }) %></b><small><%= fmtDate(r.starts_at, { weekday: 'short' }) %></small>
-    <% } else { %><span class="wsc-ico">✦</span><small>Soon</small><% } %>
-  </div>
-  <% if (r.image) { %><figure class="wsc-img"><img src="<%= mediaUrl(r.image) %>" alt="" loading="lazy" width="320" height="200"></figure><% } %>
-  <div class="wsc-body">
-    <p class="wsc-meta"><%= [podcast ? 'Podcast' : dated ? fmtTime(r.starts_at) : 'Dates opening soon', r.when_note, r.mode].filter(Boolean).join(' · ') %></p>
+<article class="row<%= locals.isPast ? ' is-past' : '' %>">
+  <p class="row-when">
+    <% if (podcast) { %><b>Episode</b><span><%= r.starts_at ? fmtDate(r.starts_at, { day: 'numeric', month: 'short' }) : 'Podcast' %></span>
+    <% } else if (dated) { %><b><%= fmtDate(r.starts_at, { day: 'numeric', month: 'short' }) %></b><span><%= fmtDate(r.starts_at, { weekday: 'short' }) %>, <%= fmtTime(r.starts_at) %></span>
+    <% } else { %><b>Soon</b><span>Dates to come</span><% } %>
+  </p>
+  <div class="row-body">
     <h3><%= r.title %></h3>
     <% if (r.summary) { %><p><%= r.summary %></p><% } %>
+    <% if (r.when_note || r.mode) { %><p class="row-meta"><%= [r.when_note, r.mode].filter(Boolean).join(', ') %></p><% } %>
   </div>
-  <% if (!locals.isPast) { %><a class="btn <%= dated ? 'btn-solid' : 'btn-ghost' %> wsc-go" href="<%= href %>" target="_blank" rel="noopener"><%= action %><span class="sr-only">: <%= r.title %></span></a><% } %>
+  <% if (r.image) { %><img class="row-img" src="<%= mediaUrl(r.image) %>" alt="" loading="lazy" width="160" height="110"><% } %>
+  <% if (!locals.isPast) { %><a class="btn <%= dated ? 'btn-solid' : 'btn-ghost' %> row-go" href="<%= href %>" target="_blank" rel="noopener"><%= action %><span class="sr-only">: <%= r.title %></span></a><% } %>
 </article>

@@ -1,11 +1,10 @@
 (() => {
   const $ = (s, r = document) => r.querySelector(s);
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 
   /* nav: shadow on scroll + mobile menu */
   const nav = $('.nav');
-  const onScroll = () => nav.classList.toggle('scrolled', scrollY > 30 || nav.classList.contains('solid'));
+  const onScroll = () => nav.classList.toggle('scrolled', scrollY > 8);
   addEventListener('scroll', onScroll, { passive: true }); onScroll();
 
   const burger = $('#burger'), links = $('#navLinks');
@@ -27,24 +26,7 @@
       x.setAttribute('aria-selected', on);
       document.getElementById(x.getAttribute('aria-controls')).hidden = !on;
     });
-    const spine = $('#spine');
-    if (spine) spine.style.setProperty('--spine-h', spine.offsetHeight + 'px');
   }));
-
-  /* back to top */
-  const up = Object.assign(document.createElement('button'), { className: 'to-top', textContent: '↑', ariaLabel: 'Back to top' });
-  up.addEventListener('click', () => scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' }));
-  document.body.append(up);
-  addEventListener('scroll', () => up.classList.toggle('show', scrollY > innerHeight * 1.2), { passive: true });
-
-  /* reveal on scroll */
-  const io = new IntersectionObserver(entries => {
-    entries.forEach(en => { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } });
-  }, { threshold: .12, rootMargin: '0px 0px -40px 0px' });
-  document.querySelectorAll('.reveal').forEach((el, i) => {
-    el.style.transitionDelay = (i % 4) * 80 + 'ms';
-    io.observe(el);
-  });
 
   /* breathing guide: 4 in, 4 hold, 6 out, 5 rounds (~70s) */
   if ($('#breathBtn')) {
@@ -101,27 +83,6 @@
     spine.appendChild(b);
   });
   show(3);
-  }
-
-  /* rotating testimonials */
-  const qs = [...document.querySelectorAll('.qs')];
-  if (qs.length) {
-    let qi = 0, qt;
-    const go = d => { qs[qi].classList.remove('on'); qi = (qi + d + qs.length) % qs.length; qs[qi].classList.add('on'); $('#qCount').textContent = `${qi + 1} / ${qs.length}`; };
-    const auto = () => { clearInterval(qt); if (!reduced) qt = setInterval(() => go(1), 7000); };
-    $('#qPrev').addEventListener('click', () => { go(-1); auto(); });
-    $('#qNext').addEventListener('click', () => { go(1); auto(); });
-    $('#quotes').addEventListener('pointerenter', () => clearInterval(qt));
-    $('#quotes').addEventListener('pointerleave', auto);
-    auto();
-  }
-
-  /* testimonials carousel */
-  const track = $('#voiceTrack');
-  if (track) {
-  const step = () => track.querySelector('.voice').offsetWidth + 22;
-  $('#vPrev').addEventListener('click', () => track.scrollBy({ left: -step(), behavior: reduced ? 'auto' : 'smooth' }));
-  $('#vNext').addEventListener('click', () => track.scrollBy({ left: step(), behavior: reduced ? 'auto' : 'smooth' }));
   }
 
   /* contact form → WhatsApp (no backend required) */

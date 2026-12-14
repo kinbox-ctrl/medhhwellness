@@ -23,7 +23,7 @@
         <button class="chat-icon" id="chatClose" aria-label="Close chat">×</button></header>
       <div class="chat-log" id="chatLog" aria-live="polite"></div>
       <form class="chat-form" id="chatForm"><textarea id="chatIn" rows="1" maxlength="1000" placeholder="Ask about practices, crystals, booking…" aria-label="Your message"></textarea><button aria-label="Send">↑</button></form>
-      <p class="chat-note">AI assistant · may make mistakes · not medical advice · <a href="${WA}" target="_blank" rel="noopener">talk to Monica</a></p>
+      <p class="chat-note">AI assistant. It can make mistakes and does not give medical advice. <a href="${WA}" target="_blank" rel="noopener">Talk to Monica</a></p>
     </section>`);
   const $ = id => document.getElementById(id);
   const box = $('chatBox'), log = $('chatLog'), input = $('chatIn'), fab = $('chatFab');

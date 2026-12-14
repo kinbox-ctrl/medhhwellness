@@ -1,41 +1,40 @@
 <%- include('partials/head', { bodyClass: 'inner' }) %>
 <script type="application/ld+json"><%- JSON.stringify({ '@context': 'https://schema.org', '@type': 'Product', name: p.name, sku: p.sku, description: excerpt(p.short || p.description, 300), ...(p.image && { image: config.siteUrl + p.image }), brand: { '@type': 'Brand', name: 'Medhh' }, ...(p.priced && { offers: { '@type': 'Offer', price: p.price, priceCurrency: 'INR', availability: 'https://schema.org/' + (p.inStock ? 'InStock' : 'OutOfStock'), url: canonical } }) }) %></script>
 
-<nav class="crumbs" aria-label="Breadcrumb"><a href="/medhh-shop/">Shop</a> <span>/</span> <a href="<%= p.cats[0] === 'shiva' ? '/shiva/' : `/medhh-shop/?cat=${p.cats[0] || 'all'}#catalog` %>"><%= p.catName %></a> <span>/</span> <span aria-current="page"><%= p.name %></span></nav>
+<nav class="crumbs wrap" aria-label="Breadcrumb"><a href="/medhh-shop/">Shop</a> <span>/</span> <a href="<%= p.cats[0] === 'shiva' ? '/shiva/' : `/medhh-shop/?cat=${p.cats[0] || 'all'}#catalog` %>"><%= p.catName %></a> <span>/</span> <span aria-current="page"><%= p.name %></span></nav>
 
-<section class="pd">
+<section class="pd wrap">
   <div class="pd-gallery">
     <div class="pd-main<%= p.image ? '' : ' stone' %>"><%- include('partials/gem', { p, eager: true }) %></div>
     <% if (p.images.length > 1) { %>
-    <div class="pd-thumbs"><% p.images.forEach(src => { %><button data-src="<%= src %>"><img src="<%= src %>" alt="" loading="lazy" width="120" height="120"></button><% }) %></div>
+    <div class="pd-thumbs"><% p.images.forEach(src => { %><button data-src="<%= src %>" aria-label="Show this photo"><img src="<%= src %>" alt="" loading="lazy" width="120" height="120"></button><% }) %></div>
     <% } %>
   </div>
   <div class="pd-info">
-    <p class="eyebrow"><%= p.catName %></p>
     <h1><%= p.name %></h1>
-    <p class="pd-price"><%= p.priced ? inr(p.price) : p.madeToOrder ? `${p.metal === 'gold' ? 'Gold' : 'Silver'} · made to order` : 'Price on request' %></p>
+    <p class="pd-price"><%= p.priced ? inr(p.price) : p.madeToOrder ? `${p.metal === 'gold' ? 'Gold' : 'Silver'}, made to order` : 'Price on request' %></p>
     <% if (p.short) { %><div class="pd-short"><%- markdown(p.short) %></div><% } %>
-    <div class="pd-actions">
+    <div class="actions">
       <% if (p.priced) { %>
-        <a class="btn btn-solid" data-add="<%= p.id %>" href="<%= config.checkoutUrl %>/?add-to-cart=<%= p.id %>">Add to cart</a>
+        <a class="btn btn-solid" data-add="<%= p.id %>" href="<%= config.checkoutUrl %>/?add-to-cart=<%= p.id %>">Add to bag</a>
         <a class="btn btn-ghost" href="<%= wa(`Namaste Medhh 🙏 I'd like to order: ${p.name} (${inr(p.price)})`) %>" target="_blank" rel="noopener">Order on WhatsApp</a>
       <% } else if (p.madeToOrder) { %>
         <a class="btn btn-solid" href="<%= wa(`Namaste Medhh 🙏 I'm interested in the ${p.name} in ${p.metal}. Could you share the price and ring size options?`) %>" target="_blank" rel="noopener">Contact on WhatsApp</a>
-        <p class="muted" style="flex-basis:100%;margin:4px 0 0;font-size:.9rem">Rings in <%= p.metal %> are crafted to your size. We will share the current price and timeline.</p>
       <% } else { %>
         <a class="btn btn-solid" href="<%= wa(`Namaste Medhh 🙏 I'd like to know the price of: ${p.name}`) %>" target="_blank" rel="noopener">Enquire on WhatsApp</a>
       <% } %>
     </div>
-    <ul class="pd-promise"><li>Natural &amp; thoughtfully chosen</li><li>Cleansed before dispatch</li><li>Delivered across India · <a href="/shipping-policy/">Shipping</a> · <a href="/refund-policy/">Refunds</a></li></ul>
-    <% if (p.intents.length) { %><p class="pd-int">Intentions: <% p.intents.forEach(k => { const it = INTENTIONS.find(i => i.slug === k) %><a class="chip" href="/medhh-shop/?intent=<%= k %>#catalog"><%= it.name %></a><% }) %></p><% } %>
+    <% if (p.madeToOrder) { %><p class="fine">Rings in <%= p.metal %> are crafted to your size. We will share the current price and timeline.</p><% } %>
+    <ul class="pd-promise"><li>Natural and chosen by hand</li><li>Cleansed before dispatch</li><li>Delivered across India. <a href="/shipping-policy/">Shipping</a> and <a href="/refund-policy/">refunds</a></li></ul>
+    <% if (p.intents.length) { %><p class="pd-int">Intentions <% p.intents.forEach(k => { const it = INTENTIONS.find(i => i.slug === k) %><a class="chip" href="/medhh-shop/?intent=<%= k %>#catalog"><%= it.name %></a><% }) %></p><% } %>
   </div>
 </section>
 
 <% if (p.description) { %><section class="prose-wrap"><article class="prose"><%- markdown(p.description) %></article></section><% } %>
 
 <% if (related.length) { %>
-<section class="section related">
-  <div class="section-head"><p class="eyebrow">You may also like</p><h2>From the <em>same shelf.</em></h2></div>
+<section class="section wrap">
+  <header class="head"><h2>You may also like</h2></header>
   <div class="grid"><% related.forEach(r => { %><%- include('partials/product-card', { p: r }) %><% }) %></div>
 </section>
 <% } %>

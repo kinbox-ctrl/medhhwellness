@@ -1,296 +1,191 @@
-<%- include('partials/head') %>
-<!-- ============ HERO ============ -->
+<%- include('partials/head', { bodyClass: 'home' }) %>
 <section class="hero">
-  <div class="hero-watermark" aria-hidden="true">मेधा</div>
   <div class="hero-copy">
-    <% if (banner) { %><a class="hero-next reveal" href="#next"><i><%= banner.kind === 'podcast' ? 'New' : banner.starts_at && banner.status === 'scheduled' ? fmtDate(banner.starts_at, { day: 'numeric', month: 'short' }) : 'Soon' %></i><%= banner.title %> →</a><% } %>
-    <p class="eyebrow reveal">Welcome to Medhh · Est. in devotion</p>
-    <h1 class="reveal">Remember<br>the <em>roots.</em><br>Return to <em>yourself.</em></h1>
-    <p class="lede reveal">Meditation, pranayama, Vedic nutrition and spiritual mentoring. Ancient wisdom, offered gently, for the way we live now.</p>
-    <div class="hero-actions reveal">
+    <h1>Remember the roots. Return to yourself.</h1>
+    <p class="lede">Meditation, pranayama, Vedic nutrition and spiritual mentoring with Monica Sharma. Ancient practice, taught gently, for the way we live now.</p>
+    <p class="actions">
       <a href="#contact" class="btn btn-solid">Book a free demo session</a>
-      <a href="#breathe" class="btn btn-ghost">Take one breath with us ↓</a>
-    </div>
+      <a href="/services/" class="btn btn-ghost">See all services</a>
+    </p>
   </div>
-  <div class="hero-art reveal">
-    <div class="arch">
-      <img src="/img/hero-meditation.jpg" alt="Monica in seated meditation practising alternate-nostril breathing outdoors" width="1067" height="1600" fetchpriority="high">
-    </div>
-    <svg class="seal" viewBox="0 0 200 200" aria-hidden="true">
-      <defs><path id="circ" d="M100,100 m-78,0 a78,78 0 1,1 156,0 a78,78 0 1,1 -156,0"/></defs>
-      <text><textPath href="#circ">Graced by Divine · Driven by Passion · Nurtured by Love ·</textPath></text>
-      <text x="100" y="114" text-anchor="middle" class="seal-om">ॐ</text>
-    </svg>
-  </div>
-  <ul class="hero-pillars" aria-label="Three paths">
-    <li><span>01</span>Beyond Physical Reality<small>Experience the divine within</small></li>
-    <li><span>02</span>Towards Holistic Wellness<small>Wellness inside &amp; out</small></li>
-    <li><span>03</span>Understand your Food<small>Nourish body &amp; soul</small></li>
-  </ul>
+  <figure class="hero-photo"><img src="/img/hero-meditation.jpg" alt="Monica seated on the grass practising alternate-nostril breathing" width="1066" height="1600" fetchpriority="high"></figure>
 </section>
 
 <% if (banner) { %><div id="next"><%- include('partials/ws-banner', { banner }) %></div><% } %>
 
-<!-- ============ MARQUEE ============ -->
-<div class="marquee" aria-hidden="true">
-  <div class="marquee-track">
-    <span>Dhyana</span><i>✦</i><span>Pranayama</span><i>✦</i><span>Hatha Yoga</span><i>✦</i><span>Vedic Nutrition</span><i>✦</i><span>Kundalini Sadhana</span><i>✦</i><span>Yoga Nidra</span><i>✦</i><span>Spiritual Mentoring</span><i>✦</i><span>Chakra Healing</span><i>✦</i>
-    <span>Dhyana</span><i>✦</i><span>Pranayama</span><i>✦</i><span>Hatha Yoga</span><i>✦</i><span>Vedic Nutrition</span><i>✦</i><span>Kundalini Sadhana</span><i>✦</i><span>Yoga Nidra</span><i>✦</i><span>Spiritual Mentoring</span><i>✦</i><span>Chakra Healing</span><i>✦</i>
-  </div>
-</div>
-
-<!-- ============ ABOUT ============ -->
-<section class="about section" id="about">
-  <div class="about-grid">
-    <div class="about-label reveal">
-      <p class="eyebrow">About Medhh</p>
-      <p class="deva">मेधा</p>
-      <p class="tiny">Medhā (n.) — wisdom, intellect;<br>an epithet of Saraswati.</p>
-      <div class="about-pics">
-        <figure class="about-photo big"><img src="/img/about-twist.webp" alt="Monica in a reclining twist beneath an old tree" loading="lazy" width="1000" height="667"></figure>
-        <figure class="about-photo small"><img src="/img/about-crow.webp" alt="Monica balancing in crow pose on the grass" loading="lazy" width="700" height="467"></figure>
-        <span class="about-badge"><b>Mind</b> · Body · Soul</span>
-      </div>
-    </div>
-    <div class="about-body">
-      <h2 class="reveal">Named for <em>Saraswati</em>, the goddess of wisdom, Medhh is not just a space. It is a journey back to yourself.</h2>
-      <p class="reveal">Medhh is an insightful, compassionate platform for holistic well-being, where we come together to support, understand and uplift one another. As you embark on this journey of self-discovery, let us be your companions: uncovering your strengths, guiding you toward your aspirations and nurturing your whole wellness, mind, body and soul.</p>
-      <div class="mv reveal">
-        <div>
-          <h3>Our Mission</h3>
-          <p>To guide individuals on a transformative path of self-discovery, healing and holistic well-being through yoga, mindfulness, spiritual counselling, breathwork and mindful eating. Rooted in ancient wisdom and supported by modern science.</p>
-        </div>
-        <div>
-          <h3>Our Vision</h3>
-          <p>A world where every individual is empowered to awaken their highest potential, access their inner wisdom and live with greater purpose, joy and meaning, within a compassionate and inclusive community.</p>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ============ PRACTICE CORNER: breathe + chakras in one tabbed section ============ -->
-<section class="breathe" id="breathe">
-  <div class="pc-tabs" role="tablist" aria-label="Practice corner">
-    <span class="eyebrow light">Practice corner</span>
-    <button role="tab" aria-selected="true" aria-controls="tabBreath" id="tBreath">Breathe · 1 min</button>
-    <button role="tab" aria-selected="false" aria-controls="tabChakra" id="tChakra">Seven chakras</button>
-  </div>
-  <div class="breathe-inner tab-panel" id="tabBreath" role="tabpanel" aria-labelledby="tBreath">
-    <div class="breathe-copy">
-      <h2>Before you scroll further, <em>breathe.</em></h2>
-      <p>Prāṇa is the vital life force; āyāma is its extension. Inhale for four, hold for four, exhale slowly for six. The longer exhale gently calms the nervous system.</p>
-      <button class="btn btn-saffron" id="breathBtn">Begin</button>
-      <p class="breath-count" id="breathCount" aria-live="polite"></p>
-    </div>
-    <div class="breath-stage" aria-hidden="true">
-      <div class="ring r3"></div><div class="ring r2"></div><div class="ring r1"></div>
-      <div class="orb" id="orb"><span id="breathLabel">ready</span></div>
-    </div>
-  </div>
-  <div class="chakra-wrap tab-panel" id="tabChakra" role="tabpanel" aria-labelledby="tChakra" hidden>
-    <div class="spine" role="tablist" aria-label="Chakras" id="spine"></div>
-    <div class="chakra-card" id="chakraCard" aria-live="polite">
-      <p class="chakra-sk" id="cSk"></p>
-      <h3 id="cName"></h3>
-      <p class="chakra-en" id="cEn"></p>
-      <p id="cDesc"></p>
-      <a href="/8-day-chakra-meditation-program/" class="link">Join the 8-day Chakra Shuddhi →</a>
-    </div>
-  </div>
-</section>
-
-<!-- ============ PRACTICES ============ -->
-<section class="practices section" id="practices">
-  <div class="section-head">
-    <p class="eyebrow reveal">What we offer</p>
-    <h2 class="reveal">Three paths, <em>one wholeness.</em></h2>
-    <p class="reveal">A deeply rooted approach that blends ancient wisdom with modern practice. Choose a path, or let us help you weave them together.</p>
-  </div>
-
+<section class="section wrap" id="practices">
+  <header class="head">
+    <h2>Three practices, taught one to one or in small groups</h2>
+    <p>Choose one, or let us help you bring them together.</p>
+  </header>
   <div class="paths">
-    <article class="path reveal">
-      <figure class="path-img"><img src="/img/path-mudra.webp" alt="Close-up of a hand in chin mudra during meditation" loading="lazy" width="900" height="600"></figure>
-      <div class="path-num">I</div>
-      <h3>Meditation &amp; Pranayama</h3>
-      <p>Dhyana, the seventh limb of Patanjali’s yoga, is a state of deep, effortless calm. We build toward it through breath, posture and focus.</p>
-      <ul>
-        <li>Mindful breathing techniques</li>
-        <li>Breathwork for sleep &amp; relaxation</li>
-        <li>Guided meditation sessions</li>
-        <li>Yoga Nidra</li>
-      </ul>
-      <a href="/meditation-pranayama/" class="link">Explore the practice →</a>
+    <article class="path">
+      <a href="/meditation-pranayama/"><img src="/img/path-mudra.webp" alt="A hand resting in chin mudra during meditation" loading="lazy" width="900" height="600"></a>
+      <h3><a href="/meditation-pranayama/">Meditation and pranayama</a></h3>
+      <p>Breath, posture and focus, building toward dhyana: a state of deep, effortless calm. Includes guided meditation, breathwork for sleep and Yoga Nidra.</p>
     </article>
-    <article class="path path-feature reveal">
-      <figure class="path-img"><img src="/img/path-nutrition.webp" alt="Monica in a gentle seated stretch in a sunlit garden" loading="lazy" width="900" height="600"></figure>
-      <div class="path-num">II</div>
-      <h3>Vedic Nutrition</h3>
-      <p>Food is medicine, energy and balance. We align your diet with your Prakriti, Vikriti and Agni, and with the rhythm of the seasons.</p>
-      <ul>
-        <li>Ayurvedic weight balance</li>
-        <li>Dosha-specific meal plans</li>
-        <li>Ayurvedic sports nutrition</li>
-        <li>Rasayana &amp; herbal rejuvenation</li>
-      </ul>
-      <a href="/nutrition-counselling/" class="link">Explore the practice →</a> <a href="/dosha-quiz/" class="link" style="margin-left:14px">Dosha quiz →</a>
+    <article class="path">
+      <a href="/nutrition-counselling/"><img src="/img/path-nutrition.webp" alt="Monica in a gentle seated stretch in a sunlit garden" loading="lazy" width="900" height="600"></a>
+      <h3><a href="/nutrition-counselling/">Vedic nutrition</a></h3>
+      <p>Food aligned with your Prakriti, your digestion and the season. Dosha-specific meal plans, Ayurvedic weight balance and herbal rejuvenation.</p>
     </article>
-    <article class="path reveal">
-      <figure class="path-img"><img src="/img/path-mentoring.webp" alt="Monica seated in meditation, hand on heart, under the trees" loading="lazy" width="900" height="600"></figure>
-      <div class="path-num">III</div>
-      <h3>Spiritual Mentoring</h3>
-      <p>The bond of Guru, Shishya and the Divine. One-to-one guidance for seekers who feel stuck, drifting or ready for deeper change.</p>
-      <ul>
-        <li>Inner guidance sessions</li>
-        <li>Holistic well-being counselling</li>
-        <li>Personalised healing chart</li>
-        <li>Spiritual healing</li>
-      </ul>
-      <a href="/spiritual-mentoring/" class="link">Explore the practice →</a>
+    <article class="path">
+      <a href="/spiritual-mentoring/"><img src="/img/path-mentoring.webp" alt="Monica seated in meditation with a hand on her heart" loading="lazy" width="900" height="601"></a>
+      <h3><a href="/spiritual-mentoring/">Spiritual mentoring</a></h3>
+      <p>One-to-one guidance for seekers who feel stuck, drifting or ready for deeper change, with a personalised healing chart.</p>
     </article>
   </div>
+  <p class="aside-line">Not sure of your constitution? <a class="link" href="/dosha-quiz/">Take the two-minute dosha quiz</a> for food, breath and crystal guidance.</p>
 
-  <a class="dosha-teaser reveal" href="/dosha-quiz/"><div><b>Vata, Pitta or Kapha?</b><p>Take the 2-minute Dosha quiz and get food, breath and crystal guidance for your constitution.</p></div><span class="btn btn-saffron">Take the quiz →</span></a>
-
-  <!-- Specialties: merges the two duplicate "Why Choose Us" sections from the old site -->
-  <div class="specialty">
-    <figure class="spec-fig reveal" aria-hidden="true"><span class="ring r1"></span><span class="ring r2"></span><img src="/img/ustrasana.webp" alt="" loading="lazy" width="479" height="700"></figure>
-    <div class="spec-body">
-    <h3 class="reveal">Also at Medhh: <em>specialised practice.</em></h3>
-    <ul class="spec-grid">
-      <li class="reveal"><b>Hatha Yoga</b>Intermediate, advanced &amp; therapeutic asana</li>
-      <li class="reveal"><b>Ashtanga Yoga</b>Primary &amp; intermediate Vinyasa series</li>
-      <li class="reveal"><b>Prenatal &amp; Postnatal</b>Trimester-specific asana, breath &amp; mudra</li>
-      <li class="reveal"><b>Meditation</b>Chakra, mantra, loving-kindness, Yoga Nidra</li>
-      <li class="reveal"><b>Pranayama</b>Sequences for beginners &amp; advanced</li>
-      <li class="reveal"><b>Kundalini Sadhana</b>Chakras, nadis, kriyas &amp; beej mantras</li>
+  <div class="also">
+    <h3>Also taught at Medhh</h3>
+    <ul>
+      <li><b>Hatha yoga</b>Intermediate, advanced and therapeutic asana</li>
+      <li><b>Ashtanga yoga</b>Primary and intermediate Vinyasa series</li>
+      <li><b>Prenatal and postnatal</b>Trimester-specific asana, breath and mudra</li>
+      <li><b>Meditation</b>Chakra, mantra, loving-kindness, Yoga Nidra</li>
+      <li><b>Pranayama</b>Sequences for beginners and advanced students</li>
+      <li><b>Kundalini sadhana</b>Chakras, nadis, kriyas and beej mantras</li>
     </ul>
+  </div>
+</section>
+
+<section class="breathe" id="breathe">
+  <div class="wrap">
+    <div class="pc-tabs" role="tablist" aria-label="Practice corner">
+      <button role="tab" aria-selected="true" aria-controls="tabBreath" id="tBreath">Breathe for a minute</button>
+      <button role="tab" aria-selected="false" aria-controls="tabChakra" id="tChakra">The seven chakras</button>
+    </div>
+    <div class="breathe-in" id="tabBreath" role="tabpanel" aria-labelledby="tBreath">
+      <div>
+        <h2>Before you read on, take one slow breath.</h2>
+        <p>Inhale for four, hold for four, exhale for six. The longer exhale calms the nervous system. Five rounds take about a minute.</p>
+        <button class="btn btn-solid" id="breathBtn">Begin</button>
+        <p class="breath-count" id="breathCount" aria-live="polite"></p>
+      </div>
+      <div class="breath-stage" aria-hidden="true"><div class="orb" id="orb"><span id="breathLabel">ready</span></div></div>
+    </div>
+    <div class="chakra-in" id="tabChakra" role="tabpanel" aria-labelledby="tChakra" hidden>
+      <div class="spine" role="tablist" aria-label="Chakras" id="spine"></div>
+      <div class="chakra-card" id="chakraCard" aria-live="polite">
+        <p class="chakra-sk" id="cSk" lang="hi"></p>
+        <h2 id="cName"></h2>
+        <p class="chakra-en" id="cEn"></p>
+        <p id="cDesc"></p>
+        <a href="/8-day-chakra-meditation-program/" class="link">Join the 8-day Chakra Shuddhi</a>
+      </div>
     </div>
   </div>
 </section>
 
-
-
-<!-- ============ WORKSHOPS ============ -->
-<section class="workshops section" id="workshops">
-  <div class="section-head split">
+<section class="section wrap" id="workshops">
+  <header class="head head-split">
     <div>
-      <p class="eyebrow reveal">Upcoming workshops · Live on Zoom</p>
-      <h2 class="reveal">Sādhanā, <em>held together.</em></h2>
+      <h2>Workshops and programmes</h2>
+      <p>Live on Zoom, in small groups.</p>
     </div>
-    <a href="/workshops/" class="btn btn-ghost reveal">All dates &amp; podcast</a>
-  </div>
-  <div class="ws-wrap">
-    <figure class="ws-photo"><img src="/img/workshops-monica.webp" alt="Monica seated in meditation in a garden, seen from behind" loading="lazy" width="1000" height="1500"><figcaption>Live on Zoom · small groups</figcaption></figure>
-    <div class="ws-list">
-    <% upcoming.slice(0, 3).forEach(w => { const ext = /^https?:/.test(w.link); %>
-    <a class="ws ws-dated reveal" href="<%= w.link || '/workshops/' %>"<%- ext ? ' target="_blank" rel="noopener"' : '' %>>
-      <span class="ws-thumb"><% if (w.image) { %><img src="<%= mediaUrl(w.image) %>" alt="" loading="lazy" width="200" height="200"><% } else { %><img src="/uploads/2023-07-5-1.webp" alt="" loading="lazy" width="200" height="200"><% } %><i><%= fmtDate(w.starts_at, { day: 'numeric' }) %><small><%= fmtDate(w.starts_at, { month: 'short' }) %></small></i></span>
-      <span class="ws-title"><%= w.title %><small><%= [fmtDate(w.starts_at, { weekday: 'long' }) + ', ' + fmtTime(w.starts_at), w.when_note, w.mode].filter(Boolean).join(' · ') %></small></span>
-      <span class="ws-arrow">→</span>
+    <a href="/workshops/" class="link">All dates and the podcast</a>
+  </header>
+  <div class="rows">
+    <% upcoming.slice(0, 3).forEach(w => { %><%- include('partials/ws-card', { w }) %><% }) %>
+    <a class="row row-link" href="/5-day-advanced-pranayama-program/">
+      <p class="row-when"><b>5 days</b></p>
+      <div class="row-body"><h3>Prāṇāyāma Sādhana <span lang="hi">प्राणायाम साधना</span></h3><p>Heating and cooling breaths, retention and the subtle energy system.</p></div>
     </a>
+    <a class="row row-link" href="/8-day-chakra-meditation-program/">
+      <p class="row-when"><b>8 days</b></p>
+      <div class="row-body"><h3>Chakra Shuddhi <span lang="hi">चक्र शुद्धि अनुष्ठान</span></h3><p>Kriyas, mudras, beej mantras and a 60-minute guided sadhana each day.</p></div>
+    </a>
+    <a class="row row-link" href="<%= wa('Namaste Medhh 🙏 I would like to know about the Garbhopachar Sadhana (7-day prenatal programme).') %>" target="_blank" rel="noopener">
+      <p class="row-when"><b>7 days</b></p>
+      <div class="row-body"><h3>Garbhopachar Sādhana <span lang="hi">गर्भोपचार साधना</span></h3><p>Gentle prenatal pranayama, meditation and mantra for expectant mothers.</p></div>
+    </a>
+    <a class="row row-link" href="/21-day-mindfulness-program/">
+      <p class="row-when"><b>21 days</b></p>
+      <div class="row-body"><h3>Ānanda Sādhana <span lang="hi">आनंद साधना</span></h3><p>Body scan, breath, walking, mantra, loving-kindness and open-awareness meditation.</p></div>
+    </a>
+  </div>
+</section>
+
+<section class="monica-band" id="journey">
+  <div class="wrap monica-in">
+    <img src="/img/monica-heart.jpg" alt="Monica Sharma with a hand on her heart and eyes closed" loading="lazy" width="1400" height="1314">
+    <div>
+      <h2>Meet Monica</h2>
+      <p class="role">Holistic wellness mentor and spiritual guide</p>
+      <p>A former corporate HR professional who turned toward a life of healing, mindfulness and spiritual practice. Today she guides seekers through self-discovery, inner healing and energetic alignment.</p>
+      <p class="actions"><a href="/monicas-spiritual-journey/" class="btn btn-light">Read her journey</a><a href="/about-medhhyogshala/" class="link">About Medhh</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="section wrap" id="testimonials">
+  <header class="head head-split">
+    <h2>What students say</h2>
+    <a href="/testimonials/" class="link">Read all <%= testimonials.length %> testimonials</a>
+  </header>
+  <div class="quotes">
+    <% testimonials.slice(0, 3).forEach(t => { %>
+    <figure class="quote">
+      <blockquote><%= t.quote.length > 260 ? t.quote.slice(0, t.quote.lastIndexOf(' ', 250)) + '…' : t.quote %></blockquote>
+      <figcaption><b><%= t.name %></b><span><%= t.role %></span></figcaption>
+    </figure>
     <% }) %>
-    <a class="ws reveal" href="/5-day-advanced-pranayama-program/">
-      <span class="ws-thumb"><img src="/uploads/2023-07-4.webp" alt="" loading="lazy" width="200" height="200"><i>5<small>days</small></i></span>
-      <span class="ws-title">Prāṇāyāma Sādhana <em class="ws-deva">प्राणायाम साधना</em><small>A journey to vital energy &amp; inner balance: heating and cooling breaths, retention, and the subtle energy system.</small></span>
-      <span class="ws-arrow">→</span>
-    </a>
-    <a class="ws reveal" href="/8-day-chakra-meditation-program/">
-      <span class="ws-thumb"><img src="/uploads/2023-07-5-1.webp" alt="" loading="lazy" width="200" height="200"><i>8<small>days</small></i></span>
-      <span class="ws-title">Chakra Shuddhi <em class="ws-deva">चक्र शुद्धि अनुष्ठान</em><small>A sacred ritual to purify the energy centres, with kriyas, mudras, beej mantras and 60-minute guided sadhana each day.</small></span>
-      <span class="ws-arrow">→</span>
-    </a>
-    <a class="ws reveal" href="<%= wa('Namaste Medhh 🙏 I would like to know about the Garbhopachar Sadhana (7-day prenatal programme).') %>" target="_blank" rel="noopener">
-      <span class="ws-thumb"><img src="/uploads/2023-07-4-1.webp" alt="" loading="lazy" width="200" height="200"><i>7<small>days</small></i></span>
-      <span class="ws-title">Garbhopachar Sādhana <em class="ws-deva">गर्भोपचार साधना</em><small>An Ayurvedic &amp; yogic ritual for sacred motherhood: gentle prenatal pranayama, meditation and mantra.</small></span>
-      <span class="ws-arrow">→</span>
-    </a>
-    <a class="ws reveal" href="/21-day-mindfulness-program/">
-      <span class="ws-thumb"><img src="/uploads/2023-07-3-1.webp" alt="" loading="lazy" width="200" height="200"><i>21<small>days</small></i></span>
-      <span class="ws-title">Ānanda Sādhana <em class="ws-deva">आनंद साधना</em><small>Cultivate bliss &amp; tranquillity through body scan, breath, walking, mantra, loving-kindness and open-awareness meditation.</small></span>
-      <span class="ws-arrow">→</span>
-    </a>
-    </div>
   </div>
 </section>
 
-<!-- ============ FOUNDER + VOICES ============ -->
-<section class="journey" id="journey">
-  <div class="journey-img reveal">
-    <img src="/img/monica-heart.jpg" alt="Monica Sharma, hand on heart, eyes closed" loading="lazy" width="1400" height="1314">
-  </div>
-  <div class="journey-copy">
-    <p class="eyebrow light reveal">Path to Awakening</p>
-    <h2 class="reveal">Meet <em>Monica</em></h2>
-    <p class="role reveal">Holistic Wellness Mentor &amp; Spiritual Guide</p>
-    <p class="reveal">A former corporate HR professional who turned toward a life of healing, mindfulness and spiritual transformation. Today she guides seekers through self-discovery, inner healing and energetic alignment.</p>
-    <a href="/monicas-spiritual-journey/" class="link light reveal">Read her journey →</a>
-  </div>
-</section>
-
-
-
-<!-- ============ TESTIMONIALS: two counter-scrolling rows ============ -->
-<section class="voices section" id="testimonials">
-  <div class="section-head center">
-    <p class="eyebrow reveal">Testimonials</p>
-    <h2 class="reveal">What they’re <em>saying.</em></h2>
-    <p class="voices-meta reveal"><span class="stars" aria-hidden="true">★★★★★</span> <%= testimonials.length %> sādhakas on their journey with Monica · <a href="/testimonials/" class="link">Read all →</a></p>
-  </div>
-  <% const half = Math.ceil(testimonials.length / 2); [testimonials.slice(0, half), testimonials.slice(half)].forEach((row, r) => { %>
-  <div class="v-row<%= r ? ' rev' : '' %>" aria-hidden="<%= r ? 'true' : 'false' %>"><div class="v-track">
-    <% [...row, ...row].forEach((t, i) => { %><figure class="v-card"<%- i >= row.length ? ' aria-hidden="true"' : '' %>>
-      <blockquote><%= t.quote.length > 230 ? t.quote.slice(0, t.quote.lastIndexOf(' ', 220)) + '…' : t.quote %></blockquote>
-      <figcaption><span class="v-ava"><%= t.initials %></span><span><b><%= t.name %></b><small><%= t.role %></small></span></figcaption>
-    </figure><% }) %>
-  </div></div>
-  <% }) %>
-</section>
-
-<!-- ============ SHOP + JOURNAL ============ -->
-<section class="duo section" id="shop">
-  <div class="duo-col">
-    <div class="duo-head"><div><p class="eyebrow reveal">Medhh Sānidhya · The shop</p><h2 class="reveal">Tools for <em>the ritual.</em></h2></div><a href="/medhh-shop/" class="link">Shop all →</a></div>
-    <div class="products duo-products">
+<section class="section section-wash" id="shop">
+  <div class="wrap">
+    <header class="head head-split">
+      <div><h2>From the shop</h2><p>Crystals, bracelets and sacred pieces, cleansed and packed by hand.</p></div>
+      <a href="/medhh-shop/" class="link">Shop everything</a>
+    </header>
+    <div class="grid grid-4">
       <% featured.forEach(p => { %>
-      <article class="product">
-        <a href="/product/<%= p.slug %>/" class="p-img"><img src="<%= p.image %>" alt="<%= p.name %>" loading="lazy" width="600" height="600"></a>
-        <button class="duo-add" data-add="<%= p.id %>" aria-label="Add <%= p.name %> to cart">+</button>
-        <h3><a href="/product/<%= p.slug %>/"><%= p.name.replace(/\s*\(.*\)$/, '') %></a></h3><p class="price"><%= inr(p.price) %></p>
+      <article class="pc">
+        <a class="pc-img" href="/product/<%= p.slug %>/"><img src="<%= p.image %>" alt="<%= p.name %>" loading="lazy" width="600" height="600"></a>
+        <div class="pc-body">
+          <h3><a href="/product/<%= p.slug %>/"><%= p.name.replace(/\s*\(.*\)$/, '') %></a></h3>
+          <div class="pc-foot"><span class="pc-price"><%= inr(p.price) %></span><button class="pc-add" data-add="<%= p.id %>" aria-label="Add <%= p.name %> to bag">Add to bag</button></div>
+        </div>
       </article>
       <% }) %>
     </div>
   </div>
-  <div class="duo-col" id="journal">
-    <div class="duo-head"><div><p class="eyebrow reveal">The Sacred Scroll</p><h2 class="reveal">From the <em>journal.</em></h2></div><a href="/blogs/" class="link">All articles →</a></div>
-    <div class="jlist">
-      <% posts.forEach(p => { %>
-      <a class="jl" href="/<%= p.slug %>/">
-        <% if (p.image) { %><span class="jl-img"><img src="<%= p.image %>" alt="" loading="lazy"></span><% } %>
-        <span class="jl-txt"><small><%= new Date(p.date).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) %></small><b><%= p.title %></b><em><%= excerpt(p.content, 90) %></em></span>
-      </a>
-      <% }) %>
-    </div>
+</section>
+
+<section class="section wrap" id="journal">
+  <header class="head head-split">
+    <h2>From the journal</h2>
+    <a href="/blogs/" class="link">All articles</a>
+  </header>
+  <div class="posts">
+    <% posts.forEach(p => { %>
+    <a class="post" href="/<%= p.slug %>/">
+      <% if (p.image) { %><img src="<%= p.image %>" alt="" loading="lazy"><% } %>
+      <p class="post-date"><%= new Date(p.date).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) %></p>
+      <h3><%= p.title %></h3>
+      <p><%= excerpt(p.content, 110) %></p>
+    </a>
+    <% }) %>
   </div>
 </section>
 
-<!-- ============ CONTACT / CTA ============ -->
 <section class="contact" id="contact">
-  <div class="contact-inner">
-    <div class="contact-copy">
-      <p class="eyebrow light">Your journey to healing starts here</p>
-      <h2>Book a <em>free</em> demo session.</h2>
-      <p>Tell us a little about where you are. Monica will reply personally within a day to find the right path and time for you.</p>
-      <ul class="contact-direct">
-        <li><a href="mailto:support@medhhwellness.com">support@medhhwellness.com</a></li>
-        <li><a href="tel:+919108606669">+91 91086 06669</a></li>
-        <li><a href="<%= wa() %>">Chat on WhatsApp</a></li>
-      </ul>
+  <div class="wrap contact-in">
+    <div>
+      <h2>Book a free demo session</h2>
+      <p>Tell us a little about where you are. Monica replies personally within a day to find the right practice and time for you.</p>
+      <p class="contact-direct">
+        <a href="mailto:<%= config.email %>"><%= config.email %></a>
+        <a href="tel:<%= config.phone.replace(/\s/g, '') %>"><%= config.phone %></a>
+        <a href="<%= wa() %>" target="_blank" rel="noopener">Chat on WhatsApp</a>
+      </p>
     </div>
     <form class="form" id="form" novalidate>
       <label>Your name<input name="name" required autocomplete="name"></label>
       <label>Email or phone<input name="contact" required autocomplete="email"></label>
-      <label>I’m drawn to
+      <label>I am interested in
         <select name="interest">
           <option>Meditation &amp; Pranayama</option>
           <option>Vedic Nutrition</option>
@@ -301,8 +196,8 @@
           <option>Not sure yet</option>
         </select>
       </label>
-      <label>A few words <span class="muted">(optional)</span><textarea name="msg" rows="3"></textarea></label>
-      <button class="btn btn-saffron" type="submit">Send via WhatsApp</button>
+      <label>A few words (optional)<textarea name="msg" rows="3"></textarea></label>
+      <button class="btn btn-solid" type="submit">Send on WhatsApp</button>
       <p class="form-note" id="formNote" role="status"></p>
     </form>
   </div>

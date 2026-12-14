@@ -4,26 +4,25 @@
   const policy = /policy|terms/.test(page.slug);
 %>
 <header class="page-hero<%= policy ? ' slim' : '' %>">
-  <p class="eyebrow"><%= policy ? 'Policies' : programme ? 'Practices & programmes' : 'Medhh Wellness' %></p>
   <h1><%= page.title %></h1>
   <% if (programme) { const svc = { 'nutrition-counselling': 'nutrition', 'spiritual-mentoring': 'spiritual' }[page.slug]; const bk = svc && booking[svc]; %>
-  <div class="hero-actions">
+  <p class="actions">
     <% if (bk && bk.link) { %>
       <a class="btn btn-solid" href="<%= bk.link %>" target="_blank" rel="noopener">Book a slot</a>
       <a class="btn btn-ghost" href="<%= wa(`Namaste Medhh 🙏 I have a question about: ${page.title}`) %>" target="_blank" rel="noopener">Ask on WhatsApp</a>
     <% } else { %>
       <a class="btn btn-solid" href="<%= wa(`Namaste Medhh 🙏 I'd like to ${svc ? 'book' : 'join'}: ${page.title}`) %>" target="_blank" rel="noopener"><%= svc ? 'Book on WhatsApp' : 'Enquire about joining' %></a>
-      <a class="btn btn-ghost" href="/services/">All services &amp; booking</a>
+      <a class="btn btn-ghost" href="/services/">All services and booking</a>
     <% } %>
-  </div>
+  </p>
   <% } %>
 </header>
-<% if (page.image) { %><figure class="post-cover"><img src="<%= page.image %>" alt="" width="1200" height="800"></figure><% } %>
+<% if (page.image) { %><figure class="cover"><img src="<%= page.image %>" alt="" width="1200" height="800"></figure><% } %>
 <div class="prose-wrap"><div class="prose<%= policy ? ' small' : '' %>"><%- markdown(page.content) %></div></div>
 <% if (!policy) { %>
 <section class="cta-band">
-  <h2>Your journey to healing <em>starts here.</em></h2>
-  <a class="btn btn-solid" href="<%= wa('Namaste Medhh 🙏 I would like to book a session.') %>" target="_blank" rel="noopener">Book on WhatsApp</a>
+  <h2>Begin with a conversation</h2>
+  <a class="btn btn-light" href="<%= wa('Namaste Medhh 🙏 I would like to book a session.') %>" target="_blank" rel="noopener">Book on WhatsApp</a>
 </section>
 <% } %>
 <%- include('partials/footer') %>

@@ -66,7 +66,7 @@
         <div><h4>Practise</h4><ul>${d.practice.map(f => `<li>${f}</li>`).join('')}</ul></div>
         <div><h4>Daily rhythm</h4><ul><li>Wake with the sun; a glass of warm water</li><li>Main meal at midday, when Agni is strongest</li><li>Screens off an hour before sleep</li></ul></div>
       </div>
-      ${stones[lead[0]]?.length ? `<div><h4 class="q-step" style="margin-bottom:12px">Stones that balance ${d.name}</h4><div class="r-stones">${stones[lead[0]].map(s => `<a href="/product/${s.s}/"><span class="gem" style="--a:${s.a};--b:${s.b}"></span>${esc(s.n)}</a>`).join('')}</div></div>` : ''}
+      ${stones[lead[0]]?.length ? `<div><p class="q-step" style="margin-bottom:12px">Stones that balance ${d.name}</p><div class="r-stones">${stones[lead[0]].map(s => `<a href="/product/${s.s}/"><span class="gem" style="--a:${s.a};--b:${s.b}"></span>${esc(s.n)}</a>`).join('')}</div></div>` : ''}
       <div class="r-cta">
         <a class="btn btn-solid" target="_blank" rel="noopener" href="https://wa.me/${WA}?text=${encodeURIComponent(msg)}">Book a Vedic nutrition consult</a>
         <button class="btn btn-ghost" data-share>Share my result</button>
