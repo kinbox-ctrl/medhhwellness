@@ -1,56 +1,103 @@
 <%- include('partials/head', { bodyClass: 'home' }) %>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8aa05c"/><stop offset="1" stop-color="#4a6233"/></linearGradient>
+  <g id="leaf"><path d="M0,0 L0,7 C-12,16 -15,44 0,76 C15,44 12,16 0,7" fill="url(#lg)"/><path d="M0,7 C-12,16 -15,44 0,76Z" fill="#2f4a22" opacity=".28"/><path d="M0,7 L0,70" fill="none" stroke="#d5dfb4" stroke-width=".6" opacity=".6"/></g>
+</defs></svg>
+<div class="hero-bg">
 <section class="hero">
   <div class="hero-copy">
-    <h1><span class="ln"><span>Remember the roots.</span></span> <span class="ln"><span>Return to yourself.</span></span></h1>
+    <p class="hero-eyebrow">Ancient wisdom <span aria-hidden="true">&middot;</span> Modern well-being</p>
+    <h1><span class="ln"><span>Remember the roots.</span></span> <span class="ln"><span>Return to <em>yourself.</em></span></span></h1>
     <p class="lede">Meditation, pranayama, Vedic nutrition and spiritual mentoring with Monica Sharma. Ancient practice, taught gently, for the way we live now.</p>
     <p class="actions">
-      <a href="#contact" class="btn btn-solid">Book a free demo session</a>
+      <a href="#contact" class="btn btn-solid btn-go">Book a free demo session</a>
       <a href="/services/" class="btn btn-ghost">See all services</a>
     </p>
+    <ul class="hero-trio">
+      <li><a href="/meditation-pranayama/"><svg viewBox="0 0 48 32" aria-hidden="true"><path d="M24,28 C17,21 17,9 24,3 C31,9 31,21 24,28Z M24,28 C13,25 9,16 11,8 C17,12 22,19 24,28Z M24,28 C35,25 39,16 37,8 C31,12 26,19 24,28Z M24,28 C13,29 5,24 2,16 C10,16 19,21 24,28Z M24,28 C35,29 43,24 46,16 C38,16 29,21 24,28Z"/></svg>Meditation</a></li>
+      <li><a href="/meditation-pranayama/"><svg viewBox="0 0 48 32" aria-hidden="true"><path d="M6,10 H30 a5,5 0 1 0 -5,-5 M6,16 H38 a4.5,4.5 0 1 1 -4.5,4.5 M6,22 H24 a4,4 0 1 1 -4,4"/></svg>Prāṇāyāma</a></li>
+      <li><a href="/nutrition-counselling/"><svg viewBox="0 0 48 32" aria-hidden="true"><path d="M12,28 C10,14 20,4 38,4 C38,20 28,30 14,26 M12,28 C18,20 24,14 32,10"/></svg>Vedic nutrition</a></li>
+    </ul>
   </div>
-  <figure class="hero-photo"><img src="/img/hero-meditation.jpg" alt="Monica seated on the grass practising alternate-nostril breathing" width="1066" height="1600" fetchpriority="high"></figure>
+  <div class="hero-art">
+    <span class="hero-disc" aria-hidden="true"></span>
+    <figure class="hero-photo"><img src="/img/hero-meditation.jpg" alt="Monica seated on the grass practising alternate-nostril breathing" width="1066" height="1600" fetchpriority="high"></figure>
+    <svg class="hero-lotus" viewBox="0 0 220 150" aria-hidden="true" fill="none" stroke="#c39a5c" stroke-width="1.3" stroke-linejoin="round">
+  <path d="M110,128 C84,100 84,48 110,14 C136,48 136,100 110,128Z"/><path d="M110,128 C110,90 110,50 110,14" opacity=".5"/>
+  <path d="M110,128 C70,112 54,70 66,34 C92,56 108,92 110,128Z"/><path d="M110,128 C150,112 166,70 154,34 C128,56 112,92 110,128Z"/>
+  <path d="M110,128 C62,128 30,98 26,62 C60,70 96,96 110,128Z"/><path d="M110,128 C158,128 190,98 194,62 C160,70 124,96 110,128Z"/>
+  <path d="M110,128 C70,138 30,128 6,104 C44,98 86,106 110,128Z"/><path d="M110,128 C150,138 190,128 214,104 C176,98 134,106 110,128Z"/>
+</svg>
+  </div>
 </section>
 
-<% if (banner) { %><div id="next"><%- include('partials/ws-banner', { banner }) %></div><% } %>
+<% if (banner) { %><div id="next" class="wrap"><%- include('partials/ws-banner', { banner }) %></div><% } %>
 
-<section class="section wrap" id="practices">
-  <header class="head">
-    <h2>Three practices for holistic well-being</h2>
-  </header>
-  <div class="paths">
+<nav class="offer wrap" aria-label="Explore our offerings">
+  <p class="offer-title"><span>Explore our offerings</span></p>
+  <div class="offer-grid">
+    <a href="/services/"><svg viewBox="0 0 48 32" aria-hidden="true"><path d="M24,28 C17,21 17,9 24,3 C31,9 31,21 24,28Z M24,28 C13,25 9,16 11,8 C17,12 22,19 24,28Z M24,28 C35,25 39,16 37,8 C31,12 26,19 24,28Z M24,28 C13,29 5,24 2,16 C10,16 19,21 24,28Z M24,28 C35,29 43,24 46,16 C38,16 29,21 24,28Z"/></svg><span><b>Services</b>1:1 and personalised guidance</span></a>
+    <a href="/workshops/"><svg viewBox="0 0 48 32" aria-hidden="true"><circle cx="24" cy="10" r="5"/><path d="M14,29 c0,-7 4,-11 10,-11 s10,4 10,11"/><circle cx="9" cy="13" r="3.6"/><path d="M2,27 c0,-5 3,-8 7,-8"/><circle cx="39" cy="13" r="3.6"/><path d="M46,27 c0,-5 -3,-8 -7,-8"/></svg><span><b>Workshops</b>Deep-dive learning experiences</span></a>
+    <a href="/medhh-shop/"><svg viewBox="0 0 48 32" aria-hidden="true"><path d="M13,10 H35 L37,30 H11Z M18,10 V8 a6,6 0 0 1 12,0 V10"/></svg><span><b>Shop</b>Curated wellness essentials</span></a>
+    <a href="/shiva/"><i class="offer-om" lang="hi" aria-hidden="true">ॐ</i><span><b>Shiva</b>Rudraksha, malas and altar pieces</span></a>
+  </div>
+</nav>
+</div>
+
+<section class="practices" id="practices">
+  <div class="wrap">
+    <header class="head head-center">
+      <p class="offer-title"><span>Our core offerings</span></p>
+      <h2>Three practices for <em>holistic well-being</em></h2>
+      <p>A simple, traditional path to a calmer mind, healthier body and a more rooted life.</p>
+    </header>
+    <div class="paths">
     <article class="path">
       <a class="path-img" href="/meditation-pranayama/"><img src="/img/path-mudra.webp" alt="A hand resting in chin mudra during meditation" loading="lazy" width="900" height="600"></a>
-      <h3><a href="/meditation-pranayama/">Meditation and pranayama</a></h3>
-      <p>Breath, posture and focus to calm the mind and build inner strength.</p>
+      <span class="path-badge" aria-hidden="true"><svg viewBox="0 0 48 32" aria-hidden="true"><path d="M24,28 C17,21 17,9 24,3 C31,9 31,21 24,28Z M24,28 C13,25 9,16 11,8 C17,12 22,19 24,28Z M24,28 C35,25 39,16 37,8 C31,12 26,19 24,28Z M24,28 C13,29 5,24 2,16 C10,16 19,21 24,28Z M24,28 C35,29 43,24 46,16 C38,16 29,21 24,28Z"/></svg></span>
+      <div class="path-body">
+        <h3><a href="/meditation-pranayama/">Meditation and pranayama</a></h3>
+        <p>Breath, posture and focus to calm the mind and build inner strength.</p>
+        <a class="link go" href="/meditation-pranayama/">Explore practice</a>
+      </div>
     </article>
     <article class="path">
       <a class="path-img" href="/nutrition-counselling/"><img src="/img/path-nutrition.webp" alt="Monica in a gentle seated stretch in a sunlit garden" loading="lazy" width="900" height="600"></a>
-      <h3><a href="/nutrition-counselling/">Vedic nutrition</a></h3>
-      <p>Food and daily rhythm aligned with your Prakriti, your digestion and the season.</p>
+      <span class="path-badge" aria-hidden="true"><svg viewBox="0 0 48 32" aria-hidden="true"><path d="M8,15 H40 C40,24 33,30 24,30 S8,24 8,15Z M30,15 L37,3 M18,15 C17,10 20,7 24,8 M24,8 C27,5 31,7 30,11"/></svg></span>
+      <div class="path-body">
+        <h3><a href="/nutrition-counselling/">Vedic nutrition</a></h3>
+        <p>Food and daily rhythm aligned with your Prakriti, your digestion and the season.</p>
+        <a class="link go" href="/nutrition-counselling/">Explore nutrition</a>
+      </div>
     </article>
     <article class="path">
-      <a class="path-img" href="/spiritual-mentoring/"><img src="/img/path-mentoring.webp" alt="Monica seated in meditation with a hand on her heart" loading="lazy" width="900" height="601"></a>
-      <h3><a href="/spiritual-mentoring/">Spiritual mentoring</a></h3>
-      <p>One-to-one guidance for clarity, balance and a deeper connection within.</p>
+      <a class="path-img" href="/spiritual-mentoring/"><img src="/img/path-mentoring.webp" alt="Monica seated in meditation with a hand on her heart" loading="lazy" width="900" height="600"></a>
+      <span class="path-badge" aria-hidden="true"><i lang="hi">ॐ</i></span>
+      <div class="path-body">
+        <h3><a href="/spiritual-mentoring/">Spiritual mentoring</a></h3>
+        <p>One-to-one guidance for clarity, balance and a deeper connection within.</p>
+        <a class="link go" href="/spiritual-mentoring/">Learn more</a>
+      </div>
     </article>
+    </div>
+    <a class="quiz-pill" href="/dosha-quiz/"><svg viewBox="0 0 48 32" aria-hidden="true"><path d="M24,28 C17,21 17,9 24,3 C31,9 31,21 24,28Z M24,28 C13,25 9,16 11,8 C17,12 22,19 24,28Z M24,28 C35,25 39,16 37,8 C31,12 26,19 24,28Z M24,28 C13,29 5,24 2,16 C10,16 19,21 24,28Z M24,28 C35,29 43,24 46,16 C38,16 29,21 24,28Z"/></svg><span>Discover your mind-body type with our simple <em>dosha quiz</em></span><i aria-hidden="true">&rarr;</i></a>
   </div>
-  <p class="aside-line">Discover your mind-body type with our simple <a class="link go" href="/dosha-quiz/">dosha quiz</a></p>
 </section>
 
 <section class="breathe" id="breathe">
   <div class="wrap practice-2">
-    <div class="pr-col" id="tabBreath">
+    <div class="pr-col pr-breathe" id="tabBreath">
       <h2 class="pr-title">Breathe for a minute</h2>
+      <p class="pr-text">Inhale for four, hold for four, exhale for six. A simple guided breath to pause, reset and feel centred.</p>
       <div class="pr-breath">
         <div class="breath-stage" aria-hidden="true"><div class="orb" id="orb"><span id="breathLabel">ready</span></div></div>
         <div>
-          <p>Inhale for four, hold for four, exhale for six. A simple guided breath to pause, reset and feel centred.</p>
-          <button class="btn btn-solid" id="breathBtn">Start</button>
+          <button class="btn btn-solid btn-play" id="breathBtn">Start</button>
           <p class="breath-count" id="breathCount" aria-live="polite">Five slow breaths, about a minute</p>
         </div>
       </div>
     </div>
-    <div class="pr-col" id="tabChakra">
+    <div class="pr-col pr-chakra" id="tabChakra">
       <h2 class="pr-title">The seven chakras</h2>
       <div class="chakra-in">
         <div class="spine" role="tablist" aria-label="Chakras" id="spine"></div>
@@ -66,49 +113,58 @@
   </div>
 </section>
 
-<section class="section wrap" id="workshops">
-  <header class="head head-split">
-    <div>
-      <h2>Upcoming workshops</h2>
-    </div>
-    <a href="/workshops/" class="link go">All dates and the podcast</a>
+<section class="section wrap ws-home" id="workshops">
+  <header class="head head-center">
+    <p class="offer-title"><span>Join our journey</span></p>
+    <h2>Upcoming workshops</h2>
+    <p>Deepen your practice. Experience transformation.</p>
+    <a href="/workshops/" class="ws-all">All dates and the podcast</a>
   </header>
   <div class="rows">
-    <% upcoming.slice(0, 3).forEach(w => { %><%- include('partials/ws-card', { w }) %><% }) %>
+    <% upcoming.slice(0, 3).forEach(w => { %><%- include('partials/ws-card', { w, reserve: true }) %><% }) %>
     <a class="row row-link" href="/5-day-advanced-pranayama-program/">
-      <p class="row-when"><b>5 days</b></p>
+      <p class="row-when"><b>5<small>days</small></b></p>
       <div class="row-body"><h3>Prāṇāyāma Sādhana <span lang="hi">प्राणायाम साधना</span></h3><p>Heating and cooling breaths, retention and the subtle energy system.</p></div>
+      <span class="row-cat"><svg viewBox="0 0 48 32" aria-hidden="true"><path d="M6,10 H30 a5,5 0 1 0 -5,-5 M6,16 H38 a4.5,4.5 0 1 1 -4.5,4.5 M6,22 H24 a4,4 0 1 1 -4,4"/></svg>Breathwork</span>
+      <span class="btn row-go btn-go">View</span>
     </a>
     <a class="row row-link" href="/8-day-chakra-meditation-program/">
-      <p class="row-when"><b>8 days</b></p>
+      <p class="row-when"><b>8<small>days</small></b></p>
       <div class="row-body"><h3>Chakra Shuddhi <span lang="hi">चक्र शुद्धि अनुष्ठान</span></h3><p>Kriyas, mudras, beej mantras and a 60-minute guided sadhana each day.</p></div>
+      <span class="row-cat"><svg viewBox="0 0 48 32" aria-hidden="true"><circle cx="24" cy="16" r="4"/><circle cx="24" cy="16" r="8.5"/><path d="M24,2 l4,5 6,-2 0,6 6,2 -4,5 4,5 -6,2 0,6 -6,-2 -4,5 -4,-5 -6,2 0,-6 -6,-2 4,-5 -4,-5 6,-2 0,-6 6,2Z" transform="translate(4.8 3.2) scale(.8)"/></svg>Energy healing</span>
+      <span class="btn row-go btn-go">View</span>
     </a>
     <a class="row row-link" href="<%= wa('Namaste Medhh 🙏 I would like to know about the Garbhopachar Sadhana (7-day prenatal programme).') %>" target="_blank" rel="noopener">
-      <p class="row-when"><b>7 days</b></p>
+      <p class="row-when"><b>7<small>days</small></b></p>
       <div class="row-body"><h3>Garbhopachar Sādhana <span lang="hi">गर्भोपचार साधना</span></h3><p>Gentle prenatal pranayama, meditation and mantra for expectant mothers.</p></div>
+      <span class="row-cat"><svg viewBox="0 0 48 32" aria-hidden="true"><circle cx="24" cy="6" r="4"/><path d="M24,11 C17,13 16,20 17,25 M24,11 C31,13 32,20 31,25 M10,28 C16,22 32,22 38,28 C32,31 16,31 10,28Z M20,20 q4,4 8,0"/></svg>Prenatal wellness</span>
+      <span class="btn row-go btn-go">View</span>
     </a>
     <a class="row row-link" href="/21-day-mindfulness-program/">
-      <p class="row-when"><b>21 days</b></p>
+      <p class="row-when"><b>21<small>days</small></b></p>
       <div class="row-body"><h3>Ānanda Sādhana <span lang="hi">आनंद साधना</span></h3><p>Body scan, breath, walking, mantra, loving-kindness and open-awareness meditation.</p></div>
+      <span class="row-cat"><svg viewBox="0 0 48 32" aria-hidden="true"><path d="M24,29 C10,20 8,12 11,7 C14,2 21,3 24,9 C27,3 34,2 37,7 C40,12 38,20 24,29Z"/></svg>Mindfulness</span>
+      <span class="btn row-go btn-go">View</span>
     </a>
   </div>
 </section>
 
 <section class="monica-band" id="journey">
   <div class="wrap monica-in">
-    <img src="/img/monica-heart.jpg" alt="Monica Sharma with a hand on her heart and eyes closed" loading="lazy" width="1400" height="1314">
+    <img src="/img/monica-heart.webp" alt="Monica Sharma with a hand on her heart and eyes closed" loading="lazy" width="1400" height="1314">
     <div>
-      <h2>Meet Monica Sharma</h2>
+      <p class="offer-title offer-title-left"><span>About our founder</span></p>
+      <h2>Meet <em>Monica Sharma</em></h2>
       <p>Founder of Medhh, holistic wellness mentor and spiritual guide. A former corporate HR professional who turned toward a life of healing, mindfulness and spiritual practice. Today she guides seekers through self-discovery, inner healing and energetic alignment.</p>
-      <p class="actions"><a href="/monicas-spiritual-journey/" class="btn btn-light">Read her journey</a><a href="/about-medhhyogshala/" class="link go">About Medhh</a></p>
+      <p class="actions"><a href="/monicas-spiritual-journey/" class="btn btn-solid btn-go">Read her journey</a><a href="/about-medhhyogshala/" class="link go">About Medhh</a></p>
     </div>
   </div>
 </section>
 
-<section class="section wrap" id="testimonials">
-  <header class="head head-split">
-    <h2>What our community says</h2>
-    <a href="/testimonials/" class="link go">Read all <%= testimonials.length %> testimonials</a>
+<section class="section wrap says" id="testimonials">
+  <header class="head says-head">
+    <h2 class="offer-title"><span>What our <em>community</em> says</span></h2>
+    <a href="/testimonials/" class="ws-all">Read all <%= testimonials.length %> testimonials</a>
   </header>
   <div class="quotes">
     <% testimonials.slice(0, 3).forEach(t => { %>
