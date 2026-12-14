@@ -98,13 +98,13 @@
 
   /* chakra explorer */
   const chakras = [
-    { sk: 'लं', name: 'Muladhara', n: 4, y: 'sq', en: 'Root · Earth', c: '#c0392b', d: 'Governs how safe and secure you feel. A balanced root lets you connect profoundly with nature, feel grounded and move with the ebb and flow of life.' },
-    { sk: 'वं', name: 'Swadhisthana', n: 6, y: 'moon', en: 'Sacral · Water', c: '#e67e22', d: 'Closely tied to creativity, emotion and reproduction. Balancing this centre invites flow and abundance into life.' },
-    { sk: 'रं', name: 'Manipura', n: 10, y: 'tri', en: 'Solar Plexus · Fire', c: '#d4a017', d: 'The seat of personal power, self-esteem and purpose. In balance, it helps you hold the spiritual and material worlds together.' },
-    { sk: 'यं', name: 'Anahata', n: 12, y: 'hex', en: 'Heart · Air', c: '#4f8a4a', d: 'The centre of unconditional love, compassion and forgiveness, for yourself and for others.' },
-    { sk: 'हं', name: 'Vishuddha', n: 16, y: 'circ', en: 'Throat · Ether', c: '#2e86c1', d: 'Associated with speaking up and expressing yourself, and with hearing and being heard.' },
-    { sk: 'ॐ', name: 'Ajna', n: 2, y: 'tri', en: 'Third Eye · Light', c: '#4b3f9e', d: 'The centre of intuition, perception, awareness and spiritual communication.' },
-    { sk: 'ॐ', name: 'Sahasrara', n: 24, y: 'ring', en: 'Crown · Consciousness', c: '#8e44ad', d: 'The pursuit of spiritual peace and connection to higher consciousness: the thousand-petalled lotus.' }
+    { sk: 'लं', name: 'Muladhara', f: 'Grounding', n: 4, y: 'sq', en: 'Root · Earth', c: '#c0392b', d: 'Governs how safe and secure you feel. A balanced root lets you connect profoundly with nature, feel grounded and move with the ebb and flow of life.' },
+    { sk: 'वं', name: 'Swadhisthana', f: 'Creativity', n: 6, y: 'moon', en: 'Sacral · Water', c: '#e67e22', d: 'Closely tied to creativity, emotion and reproduction. Balancing this centre invites flow and abundance into life.' },
+    { sk: 'रं', name: 'Manipura', f: 'Personal power', n: 10, y: 'tri', en: 'Solar Plexus · Fire', c: '#d4a017', d: 'The seat of personal power, self-esteem and purpose. In balance, it helps you hold the spiritual and material worlds together.' },
+    { sk: 'यं', name: 'Anahata', f: 'Compassion', n: 12, y: 'hex', en: 'Heart · Air', c: '#4f8a4a', d: 'The centre of unconditional love, compassion and forgiveness, for yourself and for others.' },
+    { sk: 'हं', name: 'Vishuddha', f: 'Expression', n: 16, y: 'circ', en: 'Throat · Ether', c: '#2e86c1', d: 'Associated with speaking up and expressing yourself, and with hearing and being heard.' },
+    { sk: 'ॐ', name: 'Ajna', f: 'Intuition', n: 2, y: 'tri', en: 'Third Eye · Light', c: '#4b3f9e', d: 'The centre of intuition, perception, awareness and spiritual communication.' },
+    { sk: 'ॐ', name: 'Sahasrara', f: 'Inner peace', n: 24, y: 'ring', en: 'Crown · Consciousness', c: '#8e44ad', d: 'The pursuit of spiritual peace and connection to higher consciousness: the thousand-petalled lotus.' }
   ];
   /* the traditional chakra emblem: a lotus with the right number of petals, its yantra and seed syllable */
   const emblem = k => {
@@ -118,7 +118,8 @@
       circ: '<path d="M-22,-13 L22,-13 L0,25Z"/><circle r="11" cy="-1"/>',
       ring: '<circle r="20"/>'
     }[k.y];
-    return `<svg viewBox="-62 -62 124 124" role="img" aria-label="${k.name} chakra symbol" style="color:${k.c}">
+    return `<svg viewBox="-64 -64 128 128" role="img" aria-label="${k.name} chakra symbol" style="color:${k.c}">
+      <g class="orbit" fill="none" stroke="currentColor"><circle r="59.5" stroke-width="1" stroke-dasharray="0.4 2.6" stroke-linecap="round"/><path d="M0,-62 l2,2.5 -2,2.5 -2,-2.5Z M0,62 l2,-2.5 -2,-2.5 -2,2.5Z" fill="currentColor" stroke="none"/></g>
       <g class="petals" fill="currentColor" fill-opacity=".16" stroke="currentColor" stroke-width="1.2">${ring(k.n, k.n === 2 ? 90 : 0, 1)}${k.n > 20 ? ring(k.n, 7.5, .8) : ''}</g>
       <circle r="31" fill="#fff" fill-opacity=".7" stroke="currentColor" stroke-width="1.4"/>
       <g fill="none" stroke="currentColor" stroke-width="1.1" opacity=".55">${y}</g>
@@ -131,7 +132,7 @@
     spine.querySelectorAll('.ck').forEach((b, j) => { b.setAttribute('aria-selected', j === i); b.tabIndex = j === i ? 0 : -1; });
     card.style.setProperty('--cc', k.c);
     if (sym) { sym.innerHTML = emblem(k); sym.classList.remove('swap'); void sym.offsetWidth; sym.classList.add('swap'); }
-    $('#cSk').textContent = k.sk; $('#cName').textContent = k.name; $('#cEn').textContent = k.en; $('#cDesc').textContent = k.d;
+    $('#cSk').textContent = k.sk; $('#cName').textContent = k.name; const parts = k.en.split(' · '); $('#cEn').textContent = parts[0] + ' chakra'; if ($('#cEl')) { $('#cEl').textContent = parts[1]; $('#cFo').textContent = k.f; } $('#cDesc').textContent = k.d;
     card.classList.remove('swap'); void card.offsetWidth; card.classList.add('swap');
   };
   chakras.forEach((k, i) => {
