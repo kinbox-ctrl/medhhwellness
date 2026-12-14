@@ -19,16 +19,21 @@
   </div>
 </section>
 
-<section class="section wrap" id="mukhi">
+<section class="mk-sec" id="mukhi">
+  <img class="leafy leafy-l" src="/img/leaves-left.webp" alt="" width="810" height="570" loading="lazy">
+  <img class="leafy leafy-r" src="/img/leaves-right.webp" alt="" width="549" height="640" loading="lazy">
+  <div class="wrap">
   <header class="head">
     <h2>Rudraksha, one to sixteen mukhi</h2>
+    <p class="offer-title sv-rule mk-rule" aria-hidden="true"><span><svg class="mk-lotus" viewBox="0 0 48 32" aria-hidden="true"><path d="M24,28 C16,24 14,14 24,4 C34,14 32,24 24,28Z M24,28 C14,28 6,22 6,12 C14,12 20,18 24,28Z M24,28 C34,28 42,22 42,12 C34,12 28,18 24,28Z"/></svg></span></p>
     <p>The mukhi are the natural lines that run from the top of a bead to the bottom. Tradition links each count to a presiding deity. Choose a bead to see it in the shop, or ask us to source it for you.</p>
   </header>
+  <div class="mk-panel">
   <ol class="mk-list">
     <% MUKHI.forEach(m => { const p = mukhiProduct(products, m.n); %>
     <li>
       <a href="<%= p ? `/product/${p.slug}/` : wa(`Namaste Medhh 🙏 I am looking for a ${m.n} Mukhi Rudraksha.`) %>"<%- p ? '' : ' target="_blank" rel="noopener"' %>>
-        <span class="mk-n"><%= m.n %><span class="sr-only"> mukhi</span></span>
+        <span class="mk-n"><svg class="mk-lotus" viewBox="0 0 48 32" aria-hidden="true"><path d="M24,28 C16,24 14,14 24,4 C34,14 32,24 24,28Z M24,28 C14,28 6,22 6,12 C14,12 20,18 24,28Z M24,28 C34,28 42,22 42,12 C34,12 28,18 24,28Z"/></svg><%= m.n %><span class="sr-only"> mukhi</span></span>
         <span class="mk-d"><%= m.deity %><small lang="hi"><%= m.deva %></small></span>
         <span class="mk-go<%= p ? ' has' : '' %>"><%= p ? (p.priced ? inr(p.price) : 'Price on request') : 'Enquire' %></span>
       </a>
@@ -36,6 +41,8 @@
     <% }) %>
   </ol>
   <p class="fine">The associations shown are traditional. Ask us about origin and certification for any bead before you buy.</p>
+  </div>
+  </div>
 </section>
 
 <section class="section section-ash">
