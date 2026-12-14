@@ -1441,3 +1441,9 @@ p:last-child { margin-bottom: 0; }
   .home .chakra-card { padding-left: 0; border-left: 0; }
   .home .chakra-card .chakra-cta { white-space: normal; }
 }
+
+/* chakra card: supplied lotus and leaves artwork */
+.pr-chakra { background: #fdf0dc; }
+.chakra-art { position: absolute; right: 0; top: 0; z-index: 0; height: 100%; width: auto; max-width: 62%; object-fit: cover; object-position: right center; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 38%); mask-image: linear-gradient(90deg, transparent 0%, #000 38%); }
+.home .chakra-card p#cDesc { max-width: 30em; text-shadow: 0 0 10px #fdf0dc; }
+@media (max-width: 860px) { .chakra-art { max-width: 80%; opacity: .5; } }
