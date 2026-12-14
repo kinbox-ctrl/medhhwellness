@@ -1267,3 +1267,28 @@ p:last-child { margin-bottom: 0; }
 }
 @media (max-width: 1240px) { .home .ws-home .row, .home .ws-home .row:hover { grid-template-columns: 90px minmax(0, 1fr) auto; } }
 @media (max-width: 720px) { .home .ws-home .row, .home .ws-home .row:hover { grid-template-columns: 70px minmax(0, 1fr); } }
+/* leaves float, and lean away from the pointer */
+.leafy { translate: var(--lx, 0px) var(--ly, 0px); rotate: var(--lr, 0deg); transition: translate .9s cubic-bezier(.2,.8,.2,1), rotate .9s cubic-bezier(.2,.8,.2,1); }
+@keyframes swayR { from { transform: rotate(-2.4deg) translateY(-5px); } to { transform: rotate(3deg) translateY(7px); } }
+@keyframes swayL { from { transform: rotate(2.2deg) translateY(-5px); } to { transform: rotate(-2.8deg) translateY(7px); } }
+/* hero branch stays clear of the photo */
+.home .hero-bg > .leafy-r { z-index: 1; width: clamp(120px, 12.5vw, 230px); right: -14px; top: -10px; }
+
+/* ================= Shiva hero per mockup ================= */
+.sv-hero { position: relative; overflow: hidden; background: radial-gradient(70% 40% at 50% 100%, #e9e4d3 0%, rgba(233,228,211,0) 70%), linear-gradient(180deg, #f7efe3 0%, #f8f2e8 55%, #f1ecdf 100%); padding-bottom: clamp(48px, 7vw, 110px); }
+.sv-hero > .leafy-l { width: clamp(130px, 21vw, 340px); }
+.sv-hero > .leafy-r { width: clamp(90px, 12vw, 200px); }
+.sv-hero .tripundra, .sv-hero .sv-hero-in { position: relative; z-index: 1; }
+.sv-hero .tripundra { width: min(440px, 70vw); margin-bottom: clamp(20px, 2.6vw, 36px); }
+.sv-hero h1 { color: #414a1f; font-weight: 700; }
+.sv-hero .sv-sub { color: #6a4a1c; font-size: clamp(1.6rem, 2.7vw, 2.7rem); }
+.sv-rule { margin: 14px auto 18px; }
+.sv-rule::before, .sv-rule::after { width: clamp(80px, 13vw, 215px); background: #b9ab8c; }
+.sv-rule svg { display: block; width: 52px; height: 35px; fill: none; stroke: #8a6a34; stroke-width: 1.4; stroke-linejoin: round; }
+.sv-hero .lede { color: #4a3f2c; font-family: var(--serif); font-size: clamp(1.08rem, 1.55vw, 1.55rem); }
+.sv-hero .actions { gap: 16px clamp(16px, 2vw, 34px); margin-top: clamp(22px, 2.6vw, 36px); }
+.sv-hero .btn { min-height: 62px; padding: 10px clamp(26px, 2.8vw, 44px); border-radius: 8px; font: 500 clamp(1.05rem, 1.25vw, 1.3rem) var(--serif); }
+.sv-hero .btn-solid { background: #414a1f; border-color: #414a1f; color: #fff; }
+.sv-hero .btn-solid:hover { background: #333b17; border-color: #333b17; }
+.sv-hero .btn-ghost { background: #fffdf9; border-color: #5a5137; color: var(--ink); }
+.wa-i { width: 26px; height: 26px; margin-right: 12px; fill: currentColor; }
