@@ -1658,3 +1658,7 @@ p:last-child { margin-bottom: 0; }
 /* keep decorative pieces from widening the page */
 body { overflow-x: clip; }
 .ab-lotus { right: -24px; bottom: -40px; }
+.foot-bottom .credits { opacity: .7; font-size: .82rem; }
+.foot-bottom .credits a { color: inherit; }
+#ambBtn.loading { animation: ambWait 1s ease-in-out infinite alternate; }
+@keyframes ambWait { to { opacity: .45; } }
