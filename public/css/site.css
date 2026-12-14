@@ -1447,3 +1447,15 @@ p:last-child { margin-bottom: 0; }
 .chakra-art { position: absolute; right: 0; top: 0; z-index: 0; height: 100%; width: auto; max-width: 62%; object-fit: cover; object-position: right center; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 38%); mask-image: linear-gradient(90deg, transparent 0%, #000 38%); }
 .home .chakra-card p#cDesc { max-width: 30em; text-shadow: 0 0 10px #fdf0dc; }
 @media (max-width: 860px) { .chakra-art { max-width: 80%; opacity: .5; } }
+
+/* traditional chakra symbols (Wikimedia Commons, CC0) */
+.chakra-sym img { display: block; width: 100%; height: auto; filter: drop-shadow(0 8px 18px rgba(80,50,10,.16)); }
+.fx .chakra-sym img { animation: symTurn 60s linear infinite; }
+.fx .chakra-sym.swap img { animation: symIn .7s cubic-bezier(.2,.8,.2,1), symTurn 60s linear .7s infinite; }
+@keyframes symIn { from { opacity: 0; transform: scale(.8) rotate(-25deg); } to { opacity: 1; transform: none; } }
+@keyframes symTurn { to { transform: rotate(360deg); } }
+.photo-credit { margin: 10px auto 0; font-size: .82rem; color: var(--muted); }
+.photo-credit a { color: inherit; }
+.fx .chakra-sym img { animation: symFloat 6s ease-in-out infinite; }
+.fx .chakra-sym.swap img { animation: symIn .7s cubic-bezier(.2,.8,.2,1), symFloat 6s ease-in-out .7s infinite; }
+@keyframes symFloat { 50% { transform: scale(1.04) translateY(-4px); } }

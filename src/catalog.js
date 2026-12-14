@@ -53,6 +53,9 @@ const cleanName = n => n
   .replace(/Tiger EyeBracelet/, 'Tiger Eye Bracelet')
   .replace(/\s*\((\d+g)\)/, ' ($1)');
 
+/* free-licence stand-in photos (Wikimedia Commons, CC BY-SA 4.0) until real product photos are uploaded */
+const stockImage = p => /rudraksha\s+mala/i.test(p.name) ? (/108/.test(p.name) ? '/img/mala-108.webp' : '/img/mala-strands.webp') : null;
+
 export function enrich(p) {
   const hue = HUES.find(h => has(p, h[0]));
   const cats = p.category ? [p.category] : CATEGORIES.filter(c => c.match(p)).map(c => c.slug);
@@ -64,7 +67,7 @@ export function enrich(p) {
     catName: CATEGORIES.find(c => c.slug === cats[0])?.name || 'Crystals',
     intents: INTENTIONS.filter(i => has(p, ...i.words)).map(i => i.slug),
     hue: hue ? { a: hue[1], b: hue[2] } : { a: '#d8cdb9', b: '#9c8b72' },
-    image: p.images?.[0] || null,
+    image: p.images?.[0] || stockImage(p),
     priced: p.price > 0 && !madeToOrder,
     metal: p.metal || 'none',
     madeToOrder,

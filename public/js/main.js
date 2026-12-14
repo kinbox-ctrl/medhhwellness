@@ -131,7 +131,7 @@
     const k = chakras[i];
     spine.querySelectorAll('.ck').forEach((b, j) => { b.setAttribute('aria-selected', j === i); b.tabIndex = j === i ? 0 : -1; });
     card.style.setProperty('--cc', k.c);
-    if (sym) { sym.innerHTML = emblem(k); sym.classList.remove('swap'); void sym.offsetWidth; sym.classList.add('swap'); }
+    if (sym) { sym.innerHTML = `<img src="/img/chakra/${i + 1}.svg" alt="${k.name} chakra symbol" width="700" height="700">`; sym.classList.remove('swap'); void sym.offsetWidth; sym.classList.add('swap'); }
     $('#cSk').textContent = k.sk; $('#cName').textContent = k.name; const parts = k.en.split(' · '); $('#cEn').textContent = parts[0] + ' chakra'; if ($('#cEl')) { $('#cEl').textContent = parts[1]; $('#cFo').textContent = k.f; } $('#cDesc').textContent = k.d;
     card.classList.remove('swap'); void card.offsetWidth; card.classList.add('swap');
   };
