@@ -8,7 +8,7 @@
 %>
 <header class="page-hero ph-art">
   <img class="leafy leafy-l" src="/img/leaves-left.webp" alt="" width="810" height="570">
-  <img class="leafy leafy-r" src="/img/leaves-right.webp" alt="" width="549" height="640">
+  <img class="ph-hills" src="/img/hills-sun.webp" alt="" width="1036" height="280">
   <div class="ph-in">
   <h1><%= page.title.replace(/&amp;/, '&') %></h1>
   <p class="lede">Medhā means wisdom, and is a name of Saraswati. Medhh is a place for self-discovery, healing and steady practice.</p>
@@ -16,6 +16,7 @@
 </header>
 
 <section class="wrap split ab-split">
+  <img class="ab-lotus" src="/img/lotus-pond.webp" alt="" width="330" height="372" loading="lazy">
   <img src="/img/about-twist.webp" alt="Monica in a reclining twist beneath an old tree" width="1000" height="667">
   <div class="prose"><h2><%= intro.h %></h2><%- markdown(intro.md) %></div>
 </section>
@@ -39,6 +40,6 @@
 
 <section class="cta-band">
   <h2>Begin with a conversation</h2>
-  <a class="btn btn-light" href="<%= wa('Namaste Medhh 🙏 I would like to book a session.') %>" target="_blank" rel="noopener">Book on WhatsApp</a>
+  <a class="btn btn-light btn-wa" href="<%= wa('Namaste Medhh 🙏 I would like to book a session.') %>" target="_blank" rel="noopener">Book on WhatsApp</a>
 </section>
 <%- include('partials/footer') %>
