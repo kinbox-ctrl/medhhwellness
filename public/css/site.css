@@ -912,7 +912,7 @@ p:last-child { margin-bottom: 0; }
 .home .chakra-in { grid-template-columns: auto 132px minmax(0, 1fr); gap: clamp(18px, 2.4vw, 36px); }
 .chakra-sym { width: 132px; aspect-ratio: 1; }
 .chakra-sym svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.chakra-sym .petals { transform-origin: center; transform-box: view-box; animation: petalTurn 60s linear infinite; }
+.chakra-sym .petals { transform-origin: 0 0; animation: petalTurn 80s linear infinite; }
 .chakra-sym.swap svg { animation: symIn .7s cubic-bezier(.2,.8,.2,1); }
 @keyframes petalTurn { to { transform: rotate(360deg); } }
 @keyframes symIn { from { opacity: 0; transform: scale(.82) rotate(-18deg); } to { opacity: 1; transform: none; } }
