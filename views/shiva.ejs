@@ -45,12 +45,15 @@
   </div>
 </section>
 
-<section class="section section-ash">
+<section class="section sv-mala">
+  <img class="leafy leafy-l" src="/img/leaves-left.webp" alt="" width="810" height="570" loading="lazy">
+  <img class="leafy leafy-r" src="/img/leaves-right.webp" alt="" width="549" height="640" loading="lazy">
   <div class="wrap sv-split">
     <div>
       <h2>The mala: 108 beads and one</h2>
+      <p class="offer-title sv-rule mala-rule" aria-hidden="true"><span><svg class="mk-lotus" viewBox="0 0 48 32" aria-hidden="true"><path d="M24,28 C16,24 14,14 24,4 C34,14 32,24 24,28Z M24,28 C14,28 6,22 6,12 C14,12 20,18 24,28Z M24,28 C34,28 42,22 42,12 C34,12 28,18 24,28Z"/></svg></span></p>
       <p>A japa mala holds 108 beads and a guru bead, the sumeru, where the count turns back instead of crossing over. Rudraksha malas carry mantra well and soften with years of use.</p>
-      <p class="actions"><a class="btn btn-ghost" href="<%= wa('Namaste Medhh 🙏 I am looking for a Rudraksha mala.') %>" target="_blank" rel="noopener">Ask about malas</a></p>
+      <p class="actions"><a class="btn btn-solid btn-go" href="<%= wa('Namaste Medhh 🙏 I am looking for a Rudraksha mala.') %>" target="_blank" rel="noopener">Ask about malas</a></p>
     </div>
     <% if (malas.length) { %>
     <div class="grid grid-2"><% malas.forEach(p => { %><%- include('partials/product-card', { p }) %><% }) %></div>
@@ -60,8 +63,8 @@
   </div>
 </section>
 
-<section class="section wrap">
-  <header class="head"><h2>For your altar</h2><p>Shivlings, Karungali and devotional pieces.</p></header>
+<section class="section wrap sv-altar">
+  <header class="head"><h2 class="altar-h">For your altar <span class="offer-title sv-rule mala-rule" aria-hidden="true"><span><svg class="mk-lotus" viewBox="0 0 48 32" aria-hidden="true"><path d="M24,28 C16,24 14,14 24,4 C34,14 32,24 24,28Z M24,28 C14,28 6,22 6,12 C14,12 20,18 24,28Z M24,28 C34,28 42,22 42,12 C34,12 28,18 24,28Z"/></svg></span></span></h2><p>Shivlings, Karungali and devotional pieces.</p><a class="link go altar-all" href="/medhh-shop/#catalog">View all</a></header>
   <% if (others.length) { %>
     <div class="grid"><% others.forEach(p => { %><%- include('partials/product-card', { p }) %><% }) %></div>
   <% } else { %>
