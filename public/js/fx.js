@@ -57,13 +57,13 @@
     spine.addEventListener('click', e => {
       const n = btns().indexOf(e.target.closest('.ck'));
       if (n >= 0) i = n;
-      if (e.isTrusted) hold = Date.now() + 7000;
+      if (e.isTrusted) hold = Date.now() + 5000;
     });
     spine.addEventListener('keydown', () => { hold = Date.now() + 7000; });
     if ('IntersectionObserver' in window) new IntersectionObserver(es => { seen = es[0].isIntersecting; }, { threshold: 0 }).observe(spine);
     setInterval(() => {
       const all = btns();
-      if (!seen || document.hidden || !all.length || Date.now() < hold) return;
+      if (!seen || !all.length || Date.now() < hold) return;
       i = (i + 1) % all.length;
       all[i].click();
     }, 3200);

@@ -54,20 +54,39 @@
 
   /* chakra explorer */
   const chakras = [
-    { sk: 'लं', name: 'Muladhara', en: 'Root · Earth', c: '#c0392b', d: 'Governs how safe and secure you feel. A balanced root lets you connect profoundly with nature, feel grounded and move with the ebb and flow of life.' },
-    { sk: 'वं', name: 'Swadhisthana', en: 'Sacral · Water', c: '#e67e22', d: 'Closely tied to creativity, emotion and reproduction. Balancing this centre invites flow and abundance into life.' },
-    { sk: 'रं', name: 'Manipura', en: 'Solar Plexus · Fire', c: '#d4a017', d: 'The seat of personal power, self-esteem and purpose. In balance, it helps you hold the spiritual and material worlds together.' },
-    { sk: 'यं', name: 'Anahata', en: 'Heart · Air', c: '#4f8a4a', d: 'The centre of unconditional love, compassion and forgiveness, for yourself and for others.' },
-    { sk: 'हं', name: 'Vishuddha', en: 'Throat · Ether', c: '#2e86c1', d: 'Associated with speaking up and expressing yourself, and with hearing and being heard.' },
-    { sk: 'ॐ', name: 'Ajna', en: 'Third Eye · Light', c: '#4b3f9e', d: 'The centre of intuition, perception, awareness and spiritual communication.' },
-    { sk: '✺', name: 'Sahasrara', en: 'Crown · Consciousness', c: '#8e44ad', d: 'The pursuit of spiritual peace and connection to higher consciousness: the thousand-petalled lotus.' }
+    { sk: 'लं', name: 'Muladhara', n: 4, y: 'sq', en: 'Root · Earth', c: '#c0392b', d: 'Governs how safe and secure you feel. A balanced root lets you connect profoundly with nature, feel grounded and move with the ebb and flow of life.' },
+    { sk: 'वं', name: 'Swadhisthana', n: 6, y: 'moon', en: 'Sacral · Water', c: '#e67e22', d: 'Closely tied to creativity, emotion and reproduction. Balancing this centre invites flow and abundance into life.' },
+    { sk: 'रं', name: 'Manipura', n: 10, y: 'tri', en: 'Solar Plexus · Fire', c: '#d4a017', d: 'The seat of personal power, self-esteem and purpose. In balance, it helps you hold the spiritual and material worlds together.' },
+    { sk: 'यं', name: 'Anahata', n: 12, y: 'hex', en: 'Heart · Air', c: '#4f8a4a', d: 'The centre of unconditional love, compassion and forgiveness, for yourself and for others.' },
+    { sk: 'हं', name: 'Vishuddha', n: 16, y: 'circ', en: 'Throat · Ether', c: '#2e86c1', d: 'Associated with speaking up and expressing yourself, and with hearing and being heard.' },
+    { sk: 'ॐ', name: 'Ajna', n: 2, y: 'tri', en: 'Third Eye · Light', c: '#4b3f9e', d: 'The centre of intuition, perception, awareness and spiritual communication.' },
+    { sk: 'ॐ', name: 'Sahasrara', n: 24, y: 'ring', en: 'Crown · Consciousness', c: '#8e44ad', d: 'The pursuit of spiritual peace and connection to higher consciousness: the thousand-petalled lotus.' }
   ];
-  const spine = $('#spine'), card = $('#chakraCard');
+  /* the traditional chakra emblem: a lotus with the right number of petals, its yantra and seed syllable */
+  const emblem = k => {
+    const w = Math.min(11, 96 / k.n), petal = `M0,-33 C${w},-41 ${w},-52 0,-58 C${-w},-52 ${-w},-41 0,-33Z`;
+    const ring = (n, off, sc) => Array.from({ length: n }, (_, i) => `<path d="${petal}" transform="rotate(${off + i * 360 / n}) scale(${sc})"/>`).join('');
+    const y = {
+      sq: '<rect x="-19" y="-19" width="38" height="38"/>',
+      moon: '<path d="M-21,2 A21,21 0 0 0 21,2 A24,15 0 0 1 -21,2Z"/>',
+      tri: '<path d="M-21,-12 L21,-12 L0,24Z"/>',
+      hex: '<path d="M0,-25 L21.6,12.5 L-21.6,12.5Z"/><path d="M0,25 L21.6,-12.5 L-21.6,-12.5Z"/>',
+      circ: '<path d="M-22,-13 L22,-13 L0,25Z"/><circle r="11" cy="-1"/>',
+      ring: '<circle r="20"/>'
+    }[k.y];
+    return `<svg viewBox="-62 -62 124 124" role="img" aria-label="${k.name} chakra symbol" style="color:${k.c}">
+      <g class="petals" fill="currentColor" fill-opacity=".16" stroke="currentColor" stroke-width="1.2">${ring(k.n, k.n === 2 ? 90 : 0, 1)}${k.n > 20 ? ring(k.n, 7.5, .8) : ''}</g>
+      <circle r="31" fill="#fff" fill-opacity=".7" stroke="currentColor" stroke-width="1.4"/>
+      <g fill="none" stroke="currentColor" stroke-width="1.1" opacity=".55">${y}</g>
+      <text y="7" text-anchor="middle" font-size="19" fill="currentColor" font-family="'Tiro Devanagari Hindi', serif">${k.sk}</text></svg>`;
+  };
+  const spine = $('#spine'), card = $('#chakraCard'), sym = $('#cSym');
   if (spine) {
   const show = i => {
     const k = chakras[i];
     spine.querySelectorAll('.ck').forEach((b, j) => { b.setAttribute('aria-selected', j === i); b.tabIndex = j === i ? 0 : -1; });
     card.style.setProperty('--cc', k.c);
+    if (sym) { sym.innerHTML = emblem(k); sym.classList.remove('swap'); void sym.offsetWidth; sym.classList.add('swap'); }
     $('#cSk').textContent = k.sk; $('#cName').textContent = k.name; $('#cEn').textContent = k.en; $('#cDesc').textContent = k.d;
     card.classList.remove('swap'); void card.offsetWidth; card.classList.add('swap');
   };

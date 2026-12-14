@@ -907,3 +907,18 @@ p:last-child { margin-bottom: 0; }
 }
 .home .ck:focus-visible { outline: 1px solid var(--c); outline-offset: 3px; }
 .home .chakra-card.swap { animation: fadeUp .5s ease-out; }
+
+/* chakra emblems */
+.home .chakra-in { grid-template-columns: auto 132px minmax(0, 1fr); gap: clamp(18px, 2.4vw, 36px); }
+.chakra-sym { width: 132px; aspect-ratio: 1; }
+.chakra-sym svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.chakra-sym .petals { transform-origin: center; transform-box: view-box; animation: petalTurn 60s linear infinite; }
+.chakra-sym.swap svg { animation: symIn .7s cubic-bezier(.2,.8,.2,1); }
+@keyframes petalTurn { to { transform: rotate(360deg); } }
+@keyframes symIn { from { opacity: 0; transform: scale(.82) rotate(-18deg); } to { opacity: 1; transform: none; } }
+.home .chakra-sk { display: none; }
+@media (max-width: 720px) {
+  .home .chakra-in { grid-template-columns: 104px minmax(0, 1fr); }
+  .home .spine { grid-column: 1 / -1; }
+  .chakra-sym { width: 104px; }
+}
