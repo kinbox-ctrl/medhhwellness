@@ -170,8 +170,8 @@
   <div class="quotes">
     <% testimonials.slice(0, 3).forEach(t => { %>
     <figure class="quote">
-      <blockquote><%= t.quote.length > 170 ? t.quote.slice(0, t.quote.lastIndexOf(' ', 160)) + '…' : t.quote %></blockquote>
-      <figcaption><b><%= t.name %></b><span><%= t.role %></span></figcaption>
+      <blockquote><%= t.quote.length > 215 ? t.quote.slice(0, t.quote.lastIndexOf(' ', 205)) + '…' : t.quote %></blockquote>
+      <figcaption><% if (t.photo) { %><img class="q-face" src="<%= t.photo %>" alt="" width="46" height="46" loading="lazy"><% } %><b><%= t.name %></b><span><%= t.role %></span></figcaption>
     </figure>
     <% }) %>
   </div>

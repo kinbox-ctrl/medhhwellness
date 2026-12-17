@@ -1685,3 +1685,7 @@ svg.lotus-i.mk-lotus { stroke-width: 1.2; }
 .tripundra b { transform: none; }
 .fx .tripundra b { transform: scale(0); animation-name: binduPop; }
 @keyframes binduPop { to { transform: scale(1); } }
+
+/* student photo beside the name */
+.q-face { float: left; width: 46px; height: 46px; margin-right: 14px; border-radius: 50%; object-fit: cover; }
+.home .says .quote figcaption:has(.q-face) { display: flex; align-items: center; }

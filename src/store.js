@@ -1,6 +1,7 @@
 // Content store: Postgres (via Hyperdrive or DATABASE_URL) when configured, otherwise the scraped
 // import/site.json bundled into the Worker. Everything is held in memory (25 pages, 10 posts,
 // 60 products) per Worker isolate; with Postgres it is refreshed in the background every few minutes.
+import { first, more } from './new-testimonials.js';
 import site from '../import/site.json';
 import { dbUrl, loadFromPg } from '../pg/client.js';
 import { enrich, sortFeatured } from './catalog.js';
@@ -36,7 +37,7 @@ function build(raw, source) {
     testimonials.push({ quote: /[.!?…😊]$/u.test(quote) ? quote : quote + '.', name, role: role.join(' ') || 'साधक', initials: name.replace(/^Dr\.?\s*/, '').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase() });
   }
   return {
-    testimonials, source, pages, posts, products,
+    testimonials: [...first, ...testimonials, ...more], source, pages, posts, products,
     bySlug: {
       page: new Map(pages.map(p => [p.slug, p])),
       post: new Map(posts.map(p => [p.slug, p])),
