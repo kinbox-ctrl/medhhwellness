@@ -177,6 +177,40 @@
   </div>
 </section>
 
+<%
+  // Tarot sessions. Certification: set `tarotCert` to e.g. { title: '…', by: '…', img: '/img/…' } once it arrives.
+  const tarotCert = null;
+  const tarot = [
+    ['One question', 'A three-card spread on a single question you bring: what is happening, what helps, where it may lead.', '3 cards'],
+    ['Love and relationships', 'A reading on a connection: what each of you brings, what is in the way and what could open it.', '6 cards'],
+    ['Career and life path', 'The Celtic Cross for a decision or crossroads in work or purpose, read alongside your own intuition.', '10 cards'],
+    ['The year ahead', 'One card for each month and one for the year as a whole, to set intentions and plan your practice.', '13 cards'],
+  ];
+%>
+<section class="section tarot" id="tarot">
+  <div class="wrap tarot-in">
+    <div class="tarot-deck" aria-hidden="true">
+      <% for (let i = 0; i < 3; i++) { %><span class="tc tc-<%= i + 1 %>"><span class="tc-in"><%- include('partials/lotus-gold') %></span></span><% } %>
+    </div>
+    <div class="tarot-body">
+      <p class="offer-title offer-title-left"><span>Tarot with Monica</span></p>
+      <h2>Tarot card <em>readings</em></h2>
+      <p class="tarot-lede">A calm, one-to-one reading on video or in person. The cards are used as a mirror for reflection, to bring clarity to a question and to see your next step more gently.</p>
+      <% if (tarotCert) { %><p class="tarot-cert"><% if (tarotCert.img) { %><img src="<%= tarotCert.img %>" alt="" width="56" height="56" loading="lazy"><% } %><span><b><%= tarotCert.title %></b><%= tarotCert.by %></span></p><% } %>
+      <ol class="tarot-list">
+        <% tarot.forEach(([name, what, spread]) => { %>
+        <li><a href="<%= wa(`Namaste Medhh 🙏 I would like to book a tarot reading: ${name}.`) %>" target="_blank" rel="noopener">
+          <span class="tl-spread"><%= spread %></span>
+          <span class="tl-body"><b><%= name %></b><span><%= what %></span></span>
+          <span class="tl-go">Book</span>
+        </a></li>
+        <% }) %>
+      </ol>
+      <p class="fine tarot-note">Readings are for guidance and reflection. They are not a substitute for medical, legal or financial advice.</p>
+    </div>
+  </div>
+</section>
+
 <section class="section" id="shop">
   <div class="wrap">
     <header class="head head-split">
