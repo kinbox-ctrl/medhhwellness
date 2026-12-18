@@ -1,0 +1,37 @@
+<% const tarotCert = tarot.cert && tarot.cert.title ? tarot.cert : null; %>
+<section class="section tarot" id="tarot">
+  <div class="wrap tarot-in">
+    <div class="tarot-deck" aria-hidden="true">
+      <% for (let i = 0; i < 3; i++) { %><span class="tc tc-<%= i + 1 %>"><span class="tc-in"><%- include('partials/lotus-gold') %></span></span><% } %>
+    </div>
+    <div class="tarot-body">
+      <p class="offer-title offer-title-left"><span>Tarot with Monica</span></p>
+      <% if (locals.tarotPage) { %><h1>Tarot card <em>readings</em></h1><% } else { %><h2>Tarot card <em>readings</em></h2><% } %>
+      <p class="tarot-lede"><%= tarot.lede %></p>
+      <% if (tarotCert) { %><p class="tarot-cert"><% if (tarotCert.image) { %><img src="<%= mediaUrl(tarotCert.image) %>" alt="" width="56" height="56" loading="lazy"><% } %><span><b><%= tarotCert.title %></b><%= tarotCert.by %></span></p><% } %>
+      <ol class="tarot-list">
+        <% tarot.sessions.filter(t => t.name).forEach(({ name, what, spread, price }) => { %>
+        <li><a href="<%= wa(`Namaste Medhh 🙏 I would like to book a tarot reading: ${name}.`) %>" target="_blank" rel="noopener">
+          <span class="tl-spread"><%= spread || 'Tarot' %></span>
+          <span class="tl-body"><b><%= name %><% if (price) { %> <em class="tl-price"><%= price %></em><% } %></b><span><%= what %></span></span>
+          <span class="tl-go">Book</span>
+        </a></li>
+        <% }) %>
+      </ol>
+      <% if (tarotWorkshops.length) { %>
+      <h3 class="tarot-sub">Upcoming tarot workshops</h3>
+      <ul class="tarot-ws">
+        <% tarotWorkshops.forEach(w => { const dated = w.starts_at && w.status === 'scheduled'; %>
+        <li>
+          <p class="tw-when"><% if (dated) { %><b><%= fmtDate(w.starts_at, { day: 'numeric' }) %></b><small><%= fmtDate(w.starts_at, { month: 'short' }) %></small><% } else { %><b>Soon</b><% } %></p>
+          <div><b><%= w.title %></b><span><%= [dated ? fmtTime(w.starts_at) : 'Dates to come', w.when_note, w.mode].filter(Boolean).join(', ') %></span></div>
+          <a class="btn btn-solid" href="<%= w.link || wa(`Namaste Medhh 🙏 I would like to ${dated ? 'register for' : 'know when'} the tarot workshop "${w.title}"${dated ? ' on ' + fmtDate(w.starts_at) : ' opens'}.`) %>" target="_blank" rel="noopener"><%= dated ? 'Register' : 'Notify me' %></a>
+        </li>
+        <% }) %>
+      </ul>
+      <% } %>
+      <% if (!locals.tarotPage) { %><p class="tarot-more"><a class="link go" href="/tarot/">More about tarot with Monica</a></p><% } %>
+      <p class="fine tarot-note">Readings are for guidance and reflection. They are not a substitute for medical, legal or financial advice.</p>
+    </div>
+  </div>
+</section>

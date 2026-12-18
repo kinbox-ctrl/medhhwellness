@@ -1,0 +1,24 @@
+<%- include('partials/head', { bodyClass: 'inner tarot-page' }) %>
+<%- include('partials/tarot-section', { tarotPage: true }) %>
+
+<section class="section wrap tarot-how">
+  <header class="head"><h2>How a reading works</h2></header>
+  <ol class="th-steps">
+    <li><h3>Choose a reading</h3><p>Pick the one closest to your question and press Book. It opens WhatsApp with the reading named for you.</p></li>
+    <li><h3>Agree on a time</h3><p>Medhh replies with the available times and the details for your session.</p></li>
+    <li><h3>Sit with the cards</h3><p>Bring one clear question, or simply what has been on your mind. Monica lays out the cards and you talk them through together.</p></li>
+  </ol>
+</section>
+
+<% if (recorded.length) { %>
+<section class="section wrap ws-done" id="recordings">
+  <header class="head"><h2>Completed tarot workshops</h2><p>Recordings and short clips from tarot sessions that have already taken place.</p></header>
+  <%- include('partials/rec-list', { recorded }) %>
+</section>
+<% } %>
+
+<section class="cta-band">
+  <h2>Not sure which reading to choose?</h2>
+  <p class="actions"><a class="btn btn-light btn-wa" href="<%= wa('Namaste Medhh 🙏 I am interested in a tarot reading. Which one would suit me?') %>" target="_blank" rel="noopener">Ask on WhatsApp</a><a class="btn btn-line" href="/workshops/">See all workshops</a></p>
+</section>
+<%- include('partials/footer') %>

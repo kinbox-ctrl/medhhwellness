@@ -9,6 +9,8 @@
 
   const burger = $('#burger'), links = $('#navLinks');
   const setMenu = open => {
+    // the moving bar above the header pushes it down, so start the menu at the header's real bottom edge
+    if (open) links.style.top = burger.closest('.nav').getBoundingClientRect().bottom + 'px';
     links.classList.toggle('open', open);
     burger.setAttribute('aria-expanded', open);
     burger.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');

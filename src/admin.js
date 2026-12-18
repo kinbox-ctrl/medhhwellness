@@ -400,7 +400,7 @@ export async function handleAdmin(req, env, ctx, url, page) {
       if (!slug) {
         const st = store();
         const taken = new Set([...st.pages.map(p => p.slug), ...st.posts.map(p => p.slug), ...originals().pages.map(p => p.slug),
-          'admin', 'media', 'api', 'blogs', 'services', 'workshops', 'podcast', 'shiva', 'rudraksha', 'medhh-shop', 'shop', 'product', 'dosha-quiz', 'testimonials']);
+          'admin', 'media', 'api', 'blogs', 'services', 'workshops', 'podcast', 'shiva', 'tarot', 'rudraksha', 'medhh-shop', 'shop', 'product', 'dosha-quiz', 'testimonials']);
         const base = slugify(row.title); slug = base;
         for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`;
       }

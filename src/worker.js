@@ -65,7 +65,7 @@ async function route(req, env, ctx, url) {
       ...meta('Medhh Wellness: Meditation, Pranayama, Vedic Nutrition & Spiritual Mentoring',
         'A sanctuary for holistic wellness. Meditation, pranayama, yoga, Vedic nutrition and spiritual mentoring with Monica Sharma.'),
       posts: posts.slice(0, 3), testimonials, tarot: s.tarot,
-      tarotWorkshops: (g => [...g.upcoming, ...g.comingSoon].filter(w => w.topic === 'tarot'))(groupWorkshops(s.workshops)),
+      tarotWorkshops: [...g.upcoming, ...g.comingSoon].filter(w => w.topic === 'tarot'),
       featured: products.filter(p => p.image && p.priced && p.cats.includes('bracelets')).slice(0, 2).concat(products.filter(p => p.image && p.cats.includes('bath')).slice(0, 2)),
     });
   }
@@ -105,6 +105,13 @@ async function route(req, env, ctx, url) {
       ...groupWorkshops(s.workshops),
     });
   }
+  if (p === '/tarot') {
+    return page('tarot', {
+      ...meta('Tarot Card Readings & Workshops with Monica | Medhh Wellness', 'One-to-one tarot card readings with Monica Sharma, and live tarot workshops. Book a session on WhatsApp.'),
+      tarot: s.tarot, tarotWorkshops: [...g.upcoming, ...g.comingSoon].filter(w => w.topic === 'tarot'),
+      recorded: g.past.filter(w => w.topic === 'tarot' && (w.recording || w.clips)),
+    });
+  }
   if (p === '/shiva' || p === '/rudraksha') {
     if (p === '/rudraksha') return redirect('/shiva/#mukhi');
     return page('shiva', {
@@ -120,7 +127,7 @@ async function route(req, env, ctx, url) {
   }
   if (p === '/robots.txt') return text(`User-agent: *\nAllow: /\nSitemap: ${config.siteUrl}/sitemap.xml\n`);
   if (p === '/sitemap.xml' || p === '/wp-sitemap.xml') {
-    const urls = ['/', '/services/', '/workshops/', '/medhh-shop/', '/shiva/', '/blogs/', ...s.pages.map(p => `/${p.slug}/`), ...s.posts.map(p => `/${p.slug}/`), ...s.products.map(p => `/product/${p.slug}/`)];
+    const urls = ['/', '/services/', '/workshops/', '/medhh-shop/', '/shiva/', '/tarot/', '/blogs/', ...s.pages.map(p => `/${p.slug}/`), ...s.posts.map(p => `/${p.slug}/`), ...s.products.map(p => `/product/${p.slug}/`)];
     return text(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${config.siteUrl}${u}</loc></url>`).join('')}</urlset>`, 'application/xml');
   }
   if (p === '/healthz') return json({ ok: true, source: s.source });

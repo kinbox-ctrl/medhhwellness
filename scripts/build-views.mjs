@@ -28,7 +28,7 @@ const LOCALS = [
   'setup', 'login', 'msg', 'tab', 'items', 'adminProducts', 'settings', 'edit', 'categoryList', 'metals', 'staticCount',
   'orig', 'originals', 'productEdits', 'stats', 'remindEvery', 'payments', 'tarot', 'pageEdits', 'postEdits', 'pages', 'newPosts', 'siteFields',
   // tarot section, moving bar, recordings
-  'tarotWorkshops', 'ticker', 'videoOf', 'clipsOf', 'pwChanged',
+  'tarotWorkshops', 'ticker', 'videoOf', 'clipsOf', 'pwChanged', 'recorded',
 ];
 
 const files = (await walk(root)).sort();

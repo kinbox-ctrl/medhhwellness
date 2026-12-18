@@ -75,7 +75,7 @@
           <label><input type="radio" name="kind" value="podcast"<%= val(e, 'kind') === 'podcast' ? ' checked' : '' %>> Podcast episode</label>
         </div>
         <label>Title<input name="title" required maxlength="160" value="<%= val(e, 'title') %>" placeholder="Prāṇāyāma Sādhana · 5 days"></label>
-        <label class="check"><input type="checkbox" name="topic" value="tarot"<%= val(e, 'topic') === 'tarot' ? ' checked' : '' %>> Tarot workshop <small>(also listed in the home page tarot section)</small></label>
+        <label class="check"><input type="checkbox" name="topic" value="tarot"<%= val(e, 'topic') === 'tarot' ? ' checked' : '' %>> Tarot workshop <small>(also listed on the Tarot page)</small></label>
         <label>Short description<textarea name="summary" rows="3" maxlength="1200" placeholder="What people will do and who it is for"><%= val(e, 'summary') %></textarea></label>
         <div class="row">
           <label>Date &amp; time <small>(IST)</small><input type="datetime-local" name="starts_at" value="<%= dtLocal(val(e, 'starts_at', null)) %>"></label>
@@ -229,7 +229,7 @@
         <li><a href="/admin?tab=workshops">Workshops &amp; recordings</a>: add workshops, tarot workshops and podcast episodes; after a session, add the full recording and clips.</li>
         <li><a href="/admin?tab=products">Shop</a>: add products, or edit, re-price, re-photograph or hide any existing one.</li>
         <li><a href="/admin?tab=testimonials">Testimonials</a>: add, edit, reorder, hide or delete, with a photo.</li>
-        <li><a href="/admin?tab=tarot">Tarot</a>: sessions, prices, your certification, or hide the section.</li>
+        <li><a href="/admin?tab=tarot">Tarot</a>: sessions, prices, your certification, and whether it also shows on the home page.</li>
         <li><a href="/admin?tab=content">Pages &amp; journal</a>: edit the text of any page or post, hide one, or write a new journal post.</li>
         <li><a href="/admin?tab=payments">Payments</a>: keep track of who still has to pay; reminders every <%= remindEvery %> days.</li>
         <li><a href="/admin?tab=settings">Site settings</a>: WhatsApp number, phone, email, social links and the message in the moving top bar.</li>
@@ -272,8 +272,8 @@
 
   <% } else if (tab === 'tarot') { %>
     <form class="card" method="post" action="/admin/tarot" enctype="multipart/form-data">
-      <h2>Tarot section</h2>
-      <label class="check"><input type="checkbox" name="show"<%= tarot.show ? ' checked' : '' %>> Show the tarot section on the home page</label>
+      <h2>Tarot</h2>
+      <label class="check"><input type="checkbox" name="show"<%= tarot.show ? ' checked' : '' %>> Also show tarot on the home page <small>(the Tarot page itself is always there)</small></label>
       <label>Introduction<textarea name="lede" rows="3" maxlength="800"><%= tarot.lede %></textarea></label>
       <fieldset>
         <legend>Certification</legend>
@@ -298,7 +298,7 @@
         <% } %>
       </fieldset>
       <p class="muted small">Tarot workshops are added under <a href="/admin?tab=workshops">Workshops &amp; recordings</a> with “Tarot workshop” ticked.</p>
-      <div class="actions"><button class="btn">Save tarot section</button><a class="link" href="/#tarot" target="_blank" rel="noopener">See it on the site ↗</a></div>
+      <div class="actions"><button class="btn">Save tarot</button><a class="link" href="/tarot/" target="_blank" rel="noopener">See it on the site ↗</a></div>
     </form>
 
   <% } else if (tab === 'content' && locals.editContent) { const c = editContent; %>
@@ -423,7 +423,7 @@
         <p class="muted small">Upcoming workshops scroll across the top of every page automatically. Add a message here to include it too, such as an offer or news.</p>
         <div class="row">
           <label>Message <small>(optional)</small><input name="site_announce" maxlength="300" value="<%= settings.site_announce || '' %>" placeholder="New: Tarot readings with Monica"></label>
-          <label>Link <small>(optional)</small><input name="site_announce_link" maxlength="300" value="<%= settings.site_announce_link || '' %>" placeholder="/#tarot"></label>
+          <label>Link <small>(optional)</small><input name="site_announce_link" maxlength="300" value="<%= settings.site_announce_link || '' %>" placeholder="/tarot/"></label>
         </div>
       </fieldset>
       <fieldset>
