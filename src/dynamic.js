@@ -37,28 +37,71 @@ const SCHEMA = [
     created_at text not null default (datetime('now'))
   )`,
   `create table if not exists settings (key text primary key, value text not null)`,
+  `create table if not exists testimonials (
+    id integer primary key autoincrement,
+    quote text not null,
+    name text not null default '',
+    role text not null default '',
+    photo text,                                  -- media key, or a /img/… path for the original ones
+    sort integer not null default 0,
+    published integer not null default 1
+  )`,
+  // edits to the original catalogue, pages and journal posts: kind = product | page | post, ref = slug, data = JSON
+  `create table if not exists edits (kind text not null, ref text not null, data text not null, primary key (kind, ref))`,
+  `create table if not exists payments (
+    id integer primary key autoincrement,
+    name text not null,
+    phone text not null default '',
+    email text not null default '',
+    item text not null,                          -- what it is for: a workshop, session, order
+    amount integer not null default 0,
+    pay_link text not null default '',           -- UPI / Razorpay / payment page, sent in the reminder
+    note text not null default '',
+    status text not null default 'pending',      -- pending | paid
+    reminders integer not null default 0,
+    last_reminded text,
+    created_at text not null default (datetime('now'))
+  )`,
+  `create table if not exists posts (
+    id integer primary key autoincrement,
+    slug text not null unique,
+    title text not null,
+    content text not null default '',
+    image text,                                  -- media key
+    date text not null default (datetime('now')),
+    published integer not null default 1
+  )`,
   `create table if not exists media (key text primary key, type text not null, data blob not null, created_at text not null default (datetime('now')))`,
 ];
 
 export async function ensureSchema(env) {
   if (schemaReady || !env.DB) return;
   await env.DB.batch(SCHEMA.map(s => env.DB.prepare(s)));
+  // columns added after launch: ignore "duplicate column" on databases that already have them
+  for (const col of ["recording text not null default ''", "clips text not null default ''", "topic text not null default ''"])
+    await env.DB.prepare(`alter table workshops add column ${col}`).run().catch(() => {});
   schemaReady = true;
 }
 
-const EMPTY = { workshops: [], products: [], settings: {}, version: 0 };
+const EMPTY = { workshops: [], products: [], settings: {}, testimonials: [], edits: [], posts: [], version: 0 };
 
 export async function loadDynamic(env, { fresh = false } = {}) {
   if (!env.DB) return EMPTY;
   if (!fresh && cache && Date.now() - cachedAt < TTL_MS) return cache;
   try {
     await ensureSchema(env);
-    const [w, p, s] = await env.DB.batch([
+    const [w, p, s, t, e, b] = await env.DB.batch([
       env.DB.prepare('select * from workshops order by coalesce(starts_at, created_at) asc'),
       env.DB.prepare('select * from products order by sort asc, id desc'),
       env.DB.prepare('select key, value from settings'),
+      env.DB.prepare('select * from testimonials order by sort asc, id asc'),
+      env.DB.prepare('select * from edits'),
+      env.DB.prepare('select * from posts order by date desc'),
     ]);
-    cache = { workshops: w.results, products: p.results, settings: Object.fromEntries(s.results.map(r => [r.key, r.value])), version: Date.now() };
+    cache = {
+      workshops: w.results, products: p.results, settings: Object.fromEntries(s.results.map(r => [r.key, r.value])),
+      testimonials: t.results, edits: e.results.map(r => ({ ...r, data: JSON.parse(r.data) })), posts: b.results, version: Date.now(),
+    };
   } catch (e) {
     console.error('D1 load failed:', e.message);
     cache ??= EMPTY;
@@ -108,7 +151,7 @@ export const toProduct = r => ({
   category: r.category, metal: r.metal, admin: true,
 });
 
-export const mediaUrl = key => `/media/${key}`;
+export const mediaUrl = key => !key ? '' : key.startsWith('/') ? key : `/media/${key}`;
 
 /* ---------- booking links ---------- */
 
@@ -123,3 +166,16 @@ export const SERVICES = [
 export function bookingFor(settings, key) {
   return { link: settings[`book_${key}`] || '', note: settings[`note_${key}`] || '' };
 }
+
+/* ---------- recordings of completed sessions ---------- */
+
+// YouTube links play inline; anything else (Drive, Instagram, Zoom cloud) opens in a new tab.
+export function videoOf(url) {
+  const m = /(?:youtube\.com\/(?:watch\?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([\w-]{11})/.exec(url || '');
+  return m ? { url, yt: m[1], embed: `https://www.youtube-nocookie.com/embed/${m[1]}`, thumb: `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg` } : { url };
+}
+// clips are stored one per line: "https://…" or "Title | https://…"
+export const clipsOf = text => String(text || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+  const [a, b] = l.includes('|') ? l.split('|').map(x => x.trim()) : ['', l];
+  return /^https?:\/\//.test(b) ? { title: a, ...videoOf(b) } : null;
+}).filter(Boolean);

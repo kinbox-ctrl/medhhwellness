@@ -51,11 +51,39 @@
   </div>
 </section>
 
-<% if (past.length) { %>
+<% const recorded = past.filter(w => w.recording || w.clips), plain = past.filter(w => !(w.recording || w.clips)); %>
+<% if (recorded.length) { %>
+<section class="section wrap ws-done" id="recordings">
+  <header class="head"><h2>Completed sessions</h2><p>Recordings and short clips from sessions that have already taken place.</p></header>
+  <div class="rec-list">
+  <% recorded.forEach(w => { const v = videoOf(w.recording), clips = clipsOf(w.clips); %>
+    <article class="rec">
+      <div class="rec-video">
+        <% if (v.yt) { %><iframe src="<%= v.embed %>" title="Recording: <%= w.title %>" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe>
+        <% } else if (clips[0]?.yt && !w.recording) { %><iframe src="<%= clips[0].embed %>" title="Clip: <%= w.title %>" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+        <% } else { %><% if (w.image) { %><img src="<%= mediaUrl(w.image) %>" alt="" loading="lazy"><% } %><a class="rec-open" href="<%= w.recording || clips[0]?.url %>" target="_blank" rel="noopener">▶ Watch the recording</a><% } %>
+      </div>
+      <div class="rec-body">
+        <h3><%= w.title %></h3>
+        <% if (w.starts_at) { %><p class="rec-date"><%= fmtDate(w.starts_at) %><%= w.mode ? ', ' + w.mode : '' %></p><% } %>
+        <% if (w.summary) { %><p><%= w.summary %></p><% } %>
+        <% if (clips.length) { %>
+        <ul class="rec-clips" aria-label="Clips">
+          <% clips.forEach((c, i) => { %><li><a href="<%= c.url %>" target="_blank" rel="noopener"><% if (c.thumb) { %><img src="<%= c.thumb %>" alt="" loading="lazy"><% } else { %><span class="rc-play">▶</span><% } %><%= c.title || 'Clip ' + (i + 1) %></a></li><% }) %>
+        </ul>
+        <% } %>
+        <% if (w.recording) { %><a class="btn btn-solid rec-full" href="<%= w.recording %>" target="_blank" rel="noopener">Open full recording</a><% } %>
+      </div>
+    </article>
+  <% }) %>
+  </div>
+</section>
+<% } %>
+<% if (plain.length) { %>
 <section class="section wrap ws-past">
   <details>
-    <summary>Past workshops (<%= past.length %>)</summary>
-    <div class="rows"><% past.forEach(w => { %><%- include('partials/ws-card', { w, isPast: true }) %><% }) %></div>
+    <summary>Past workshops (<%= plain.length %>)</summary>
+    <div class="rows"><% plain.forEach(w => { %><%- include('partials/ws-card', { w, isPast: true }) %><% }) %></div>
   </details>
 </section>
 <% } %>

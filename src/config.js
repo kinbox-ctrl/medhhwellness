@@ -14,7 +14,10 @@ export const config = {
   },
 };
 
+const DEFAULTS = structuredClone(config);
+
 export function configure(env = {}) {
+  Object.assign(config, structuredClone(DEFAULTS));
   if (env.SITE_URL) config.siteUrl = env.SITE_URL.replace(/\/$/, '');
   if (env.CHECKOUT_URL) config.checkoutUrl = env.CHECKOUT_URL;
   if (env.WHATSAPP_NUMBER) config.whatsapp = env.WHATSAPP_NUMBER;
@@ -22,3 +25,21 @@ export function configure(env = {}) {
 
 export const wa = text => `https://wa.me/${config.whatsapp}${text ? '?text=' + encodeURIComponent(text) : ''}`;
 export const inr = n => '₹' + Number(n).toLocaleString('en-IN');
+
+// Contact details and the announcement bar from /admin → Site settings (blank = keep the default).
+export const SITE_FIELDS = [
+  ['whatsapp', 'WhatsApp number', 'Country code and number, digits only: 919108606669'],
+  ['phone', 'Phone (as shown)', '+91 91086 06669'],
+  ['email', 'Email', 'support@medhhwellness.com'],
+  ['instagram', 'Instagram link', 'https://www.instagram.com/…'],
+  ['youtube', 'YouTube link', 'https://www.youtube.com/@…'],
+  ['facebook', 'Facebook link', 'https://www.facebook.com/…'],
+];
+export function applySettings(s = {}) {
+  const v = k => (s['site_' + k] || '').trim();
+  if (/^\d{8,15}$/.test(v('whatsapp'))) config.whatsapp = v('whatsapp');
+  if (v('phone')) config.phone = v('phone');
+  if (/^[^@\s]+@[^@\s]+$/.test(v('email'))) config.email = v('email');
+  for (const k of ['instagram', 'youtube', 'facebook']) if (/^https?:\/\//.test(v(k))) config.social[k] = v(k);
+  config.announce = v('announce') ? { text: v('announce'), link: v('announce_link') } : null;
+}

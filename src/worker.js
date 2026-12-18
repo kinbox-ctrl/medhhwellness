@@ -1,16 +1,17 @@
 // Medhh Wellness on Cloudflare Workers. URLs match the old WordPress site so links and search rankings carry over.
 // Files in public/ are served by Workers static assets before this code runs; everything else lands here.
-import { config, configure, wa, inr } from './config.js';
+import { config, configure, applySettings, wa, inr } from './config.js';
 import { ensureStore, store } from './store.js';
 import { CATEGORIES, GROUPS, INTENTIONS } from './catalog.js';
-import { groupWorkshops, pickBanner, fmtDate, fmtTime, mediaUrl, SERVICES, bookingFor } from './dynamic.js';
+import { groupWorkshops, pickBanner, fmtDate, fmtTime, mediaUrl, SERVICES, bookingFor, videoOf, clipsOf } from './dynamic.js';
 import { handleAdmin, serveMedia } from './admin.js';
 import { MUKHI, mukhiProduct } from './shiva.js';
 import { markdown, excerpt } from './markdown.js';
 import { chatEnabled, cleanHistory, streamChat } from './chat.js';
 import { render } from './views.gen.js';
+import { sendDueReminders } from './payments.js';
 
-const HELPERS = { config, wa, inr, markdown, excerpt, CATEGORIES, GROUPS, INTENTIONS, fmtDate, fmtTime, mediaUrl };
+const HELPERS = { config, wa, inr, markdown, excerpt, CATEGORIES, GROUPS, INTENTIONS, fmtDate, fmtTime, mediaUrl, videoOf, clipsOf };
 const bookings = settings => Object.fromEntries(SERVICES.map(s => [s.key, bookingFor(settings, s.key)]));
 const meta = (title, description, image) => ({ title, description, image });
 
@@ -28,8 +29,11 @@ const REDIRECTS = { 'understanding-yoga': '/hatha-yoga/', 'home-old': '/', home:
 
 async function route(req, env, ctx, url) {
   const path = url.pathname;
+  // the moving bar at the top of every page: upcoming sessions (and the announcement from /admin)
+  const g = groupWorkshops(store()?.workshops || []);
+  const ticker = [...g.upcoming, ...g.comingSoon].slice(0, 8);
   const page = (view, data, status) => html(render(view, {
-    ...HELPERS, path, canonical: config.siteUrl + path.replace(/\/?$/, '/'), ...data,
+    ...HELPERS, path, canonical: config.siteUrl + path.replace(/\/?$/, '/'), ticker, ...data,
   }), status);
   // Express-style matching: case-insensitive, trailing slash optional.
   const p = decodeURIComponent(path).replace(/\/+$/, '').toLowerCase() || '/';
@@ -60,7 +64,8 @@ async function route(req, env, ctx, url) {
       banner: pickBanner(s.workshops), upcoming: groupWorkshops(s.workshops).upcoming,
       ...meta('Medhh Wellness: Meditation, Pranayama, Vedic Nutrition & Spiritual Mentoring',
         'A sanctuary for holistic wellness. Meditation, pranayama, yoga, Vedic nutrition and spiritual mentoring with Monica Sharma.'),
-      posts: posts.slice(0, 3), testimonials,
+      posts: posts.slice(0, 3), testimonials, tarot: s.tarot,
+      tarotWorkshops: (g => [...g.upcoming, ...g.comingSoon].filter(w => w.topic === 'tarot'))(groupWorkshops(s.workshops)),
       featured: products.filter(p => p.image && p.priced && p.cats.includes('bracelets')).slice(0, 2).concat(products.filter(p => p.image && p.cats.includes('bath')).slice(0, 2)),
     });
   }
@@ -140,10 +145,17 @@ async function route(req, env, ctx, url) {
 }
 
 export default {
+  // daily (see "triggers" in wrangler.jsonc): email payment reminders that are due
+  async scheduled(event, env, ctx) {
+    configure(env);
+    await ensureStore(env, ctx);
+    applySettings(store().settings);
+    console.log('payment reminders', await sendDueReminders(env));
+  },
   async fetch(req, env, ctx) {
     try {
       configure(env);
-      await ensureStore(env, ctx);
+      applySettings((await ensureStore(env, ctx)).settings);
       const url = new URL(req.url);
       const res = await route(req, env, ctx, url) ?? new Response('Method not allowed', { status: 405 });
       return req.method === 'HEAD' ? new Response(null, res) : res;

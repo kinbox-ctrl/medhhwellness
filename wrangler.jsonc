@@ -20,6 +20,9 @@
 
   "observability": { "enabled": true },
 
+  // Daily at 10:00 IST: email payment reminders that are due (only if RESEND_API_KEY + REMINDER_FROM are set).
+  "triggers": { "crons": ["30 4 * * *"] },
+
   // Admin content (/admin): workshops & podcast, extra products, booking links and photos, in D1.
   // No id needed: wrangler creates the database on the first deploy and keeps it linked to this Worker.
   "d1_databases": [{ "binding": "DB", "database_name": "medhh-admin" }],
@@ -37,4 +40,6 @@
 
   // Secrets: npx wrangler secret put ADMIN_PASSWORD   (required for /admin)
   //          npx wrangler secret put ANTHROPIC_API_KEY (optional, Ask Medhh chatbot)
+  //          npx wrangler secret put RESEND_API_KEY    (optional, emailed payment reminders; also set REMINDER_FROM,
+  //                                                      e.g. "Medhh Wellness <hello@medhhwellness.com>", from a domain verified in Resend)
 }

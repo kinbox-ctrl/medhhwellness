@@ -21,6 +21,12 @@
 </head>
 <body class="<%= locals.bodyClass || '' %>">
 <a class="skip" href="#main">Skip to content</a>
+<% const tk = [...(config.announce ? [{ text: config.announce.text, href: config.announce.link || '' }] : []), ...(locals.ticker || []).map(w => ({ text: (w.starts_at && w.status === 'scheduled' ? fmtDate(w.starts_at, { day: 'numeric', month: 'short' }) + ', ' + fmtTime(w.starts_at) : 'Coming soon') + ': ' + w.title, href: '/workshops/' }))]; %>
+<% if (tk.length && !(locals.bodyClass || '').includes('no-ticker')) { %>
+<div class="ticker" role="region" aria-label="Upcoming sessions">
+  <div class="tk-track"><% for (const copy of [0, 1]) { %><ul class="tk-run"<%- copy ? ' aria-hidden="true"' : '' %>><% tk.forEach(t => { %><li><% if (t.href) { %><a href="<%= t.href %>"<%- copy ? ' tabindex="-1"' : '' %>><%= t.text %></a><% } else { %><%= t.text %><% } %></li><% }) %></ul><% } %></div>
+</div>
+<% } %>
 <header class="nav" id="top">
   <a href="/" class="brand" aria-label="Medhh Wellness home"><img src="/img/logo.png" alt="" width="52" height="52"><span class="brand-name">Medhh<small>Wellness</small></span></a>
   <nav class="nav-links" id="navLinks" aria-label="Main">

@@ -1,12 +1,16 @@
 // /admin: one password (the ADMIN_PASSWORD secret), a signed session cookie, and plain HTML forms
 // for workshops & podcasts, shop products and booking links. Everything, photos included, goes to D1.
 import { CATEGORIES, METALS } from './catalog.js';
-import { ensureSchema, invalidate, SERVICES, mediaUrl } from './dynamic.js';
-import { ensureStore, store } from './store.js';
+import { ensureSchema, invalidate, SERVICES, mediaUrl, groupWorkshops } from './dynamic.js';
+import { ensureStore, store, originals } from './store.js';
+import { SITE_FIELDS, inr } from './config.js';
+import { DEFAULT_TAROT, tarotFrom } from './tarot.js';
+import { isDue, nextReminder, reminderText, waTo, REMIND_EVERY_DAYS } from './payments.js';
 
 const COOKIE = 'medhh_admin';
 const SESSION_DAYS = 7;
 const MAX_IMAGE = 1_900_000; // D1 values max out at 2 MB; admin.js shrinks phone photos well below this
+const TABS = ['overview', 'workshops', 'products', 'testimonials', 'tarot', 'content', 'payments', 'booking', 'settings'];
 const IMAGE_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' };
 
 /* ---------- session ---------- */
@@ -128,16 +132,68 @@ export async function handleAdmin(req, env, ctx, url, page) {
 
   if (req.method === 'GET' && path === '/admin') {
     const s = await ensureStore(env, ctx, { fresh: true });
-    const tab = ['workshops', 'products', 'booking'].includes(url.searchParams.get('tab')) ? url.searchParams.get('tab') : 'workshops';
-    const editId = +url.searchParams.get('edit') || 0;
-    const { results: products } = await env.DB.prepare('select * from products order by sort asc, id desc').all();
-    return view({
-      tab, msg: url.searchParams.get('msg') || '',
-      items: s.workshops, adminProducts: products, settings: s.settings,
-      edit: editId ? (tab === 'products' ? products : s.workshops).find(r => r.id === editId) || null : null,
+    const q = url.searchParams;
+    const tab = TABS.includes(q.get('tab')) ? q.get('tab') : 'overview';
+    const editId = +q.get('edit') || 0;
+    const all = sql => env.DB.prepare(sql).all().then(r => r.results);
+    const [products, edits, payments] = await Promise.all([
+      all('select * from products order by sort asc, id desc'),
+      all('select * from edits'),
+      all('select * from payments order by status desc, created_at desc'),
+    ]);
+    const editMap = kind => Object.fromEntries(edits.filter(e => e.kind === kind).map(e => [e.ref, JSON.parse(e.data)]));
+    const o = originals();
+    const data = {
+      tab, msg: q.get('msg') || '', settings: s.settings, mediaUrl, inr,
       categoryList: CATEGORIES.filter(c => c.group !== 'other'), metals: METALS, services: SERVICES.filter(s => !s.whatsappOnly),
-      mediaUrl, staticCount: s.products.length - products.filter(p => p.published).length,
-    });
+      items: s.workshops, adminProducts: products, edit: null,
+      payments: payments.map(r => ({ ...r, due: isDue(r), next: nextReminder(r) })), remindEvery: REMIND_EVERY_DAYS,
+    };
+    if (tab === 'overview') {
+      const g = groupWorkshops(s.workshops);
+      data.stats = {
+        upcoming: g.upcoming.length + g.comingSoon.length, past: g.past.length, recorded: g.past.filter(w => w.recording || w.clips).length,
+        products: s.products.length, hiddenProducts: Object.values(editMap('product')).filter(e => e.hidden).length,
+        testimonials: s.testimonials.length, posts: s.posts.length, pages: s.pages.length,
+        pending: payments.filter(r => r.status === 'pending').length, due: data.payments.filter(r => r.due).length,
+        owed: payments.filter(r => r.status === 'pending').reduce((n, r) => n + r.amount, 0),
+      };
+    }
+    if (tab === 'workshops') data.edit = editId ? s.workshops.find(r => r.id === editId) || null : null;
+    if (tab === 'products') {
+      data.edit = editId ? products.find(r => r.id === editId) || null : null;
+      data.originals = o.products; data.productEdits = editMap('product');
+      const slug = q.get('orig');
+      data.orig = slug ? o.products.find(p => p.slug === slug) || null : null;
+    }
+    if (tab === 'testimonials') {
+      if (!s.settings.testimonials_seeded) {
+        // first visit: copy the site's testimonials into D1 so every one can be edited, hidden or reordered
+        await env.DB.batch([
+          ...o.testimonials.map((t, i) => env.DB.prepare('insert into testimonials (quote, name, role, photo, sort) values (?, ?, ?, ?, ?)').bind(t.quote, t.name, t.role || '', t.photo || null, (i + 1) * 10)),
+          env.DB.prepare("insert into settings (key, value) values ('testimonials_seeded', '1') on conflict(key) do nothing"),
+        ]);
+        invalidate();
+      }
+      data.testimonials = await all('select * from testimonials order by sort asc, id asc');
+      data.edit = editId ? data.testimonials.find(r => r.id === editId) || null : null;
+    }
+    if (tab === 'tarot') data.tarot = tarotFrom(s.settings);
+    if (tab === 'content') {
+      data.pageEdits = editMap('page'); data.postEdits = editMap('post');
+      data.pages = o.pages; data.posts = o.posts;
+      data.newPosts = await all('select * from posts order by date desc');
+      const kind = q.get('kind'), slug = q.get('slug');
+      if (kind === 'page' || kind === 'post') {
+        const x = (kind === 'page' ? o.pages : o.posts).find(p => p.slug === slug);
+        if (x) data.editContent = { kind, slug, original: x, ...x, ...(data[kind + 'Edits'][slug] || {}) };
+      }
+      if (editId) data.edit = data.newPosts.find(r => r.id === editId) || null;
+      if (q.get('new') === 'post') data.newPost = true;
+    }
+    if (tab === 'payments') data.edit = editId ? payments.find(r => r.id === editId) || null : null;
+    if (tab === 'settings') data.siteFields = SITE_FIELDS;
+    return view(data);
   }
 
   if (req.method !== 'POST') return null;
@@ -159,6 +215,9 @@ export async function handleAdmin(req, env, ctx, url, page) {
         status: str(f, 'status') === 'coming_soon' ? 'coming_soon' : 'scheduled',
         banner: f.get('banner') ? 1 : 0,
         published: f.get('published') ? 1 : 0,
+        topic: str(f, 'topic') === 'tarot' ? 'tarot' : '',
+        recording: link(f, 'recording'),
+        clips: str(f, 'clips', 4000).split('\n').map(l => l.trim()).filter(l => /https?:\/\//.test(l)).slice(0, 20).join('\n'),
       };
       if (!row.title) return back('/admin?tab=workshops', 'A title is needed.');
       if (row.kind === 'workshop' && row.status === 'scheduled' && !row.starts_at) return back(`/admin?tab=workshops${id ? '&edit=' + id : ''}`, 'Add a date, or mark it "Coming soon".');
@@ -224,6 +283,150 @@ export async function handleAdmin(req, env, ctx, url, page) {
       }
       await env.DB.batch(stmts);
       return done('booking', 'Booking links saved.');
+    }
+
+    /* original catalogue products: edits stored as JSON over the original */
+    if (path === '/admin/products/original') {
+      const slug = str(f, 'slug', 200);
+      const orig = originals().products.find(p => p.slug === slug);
+      if (!orig) return back('/admin?tab=products', 'That product no longer exists.');
+      const old = await env.DB.prepare("select data from edits where kind = 'product' and ref = ?").bind(slug).first();
+      const prev = old ? JSON.parse(old.data) : {};
+      if (f.get('reset')) {
+        await env.DB.prepare("delete from edits where kind = 'product' and ref = ?").bind(slug).run();
+        if (prev.image) ctx.waitUntil(dropImage(env, prev.image));
+        return done('products', `"${orig.name}" is back to its original details.`);
+      }
+      const image = await putImage(env, f.get('image'), 'p') ?? (f.get('remove_image') ? null : prev.image ?? null);
+      if (prev.image && prev.image !== image) ctx.waitUntil(dropImage(env, prev.image));
+      const price = int(f, 'price');
+      const category = CATEGORIES.some(c => c.slug === str(f, 'category')) ? str(f, 'category') : '';
+      const data = {
+        name: str(f, 'name', 160) || orig.name, price, regular: price, short: str(f, 'short', 600), description: str(f, 'description', 8000),
+        inStock: !!f.get('in_stock'), hidden: !f.get('published'), ...(category && { category }), ...(image && { image }),
+      };
+      await env.DB.prepare("insert into edits (kind, ref, data) values ('product', ?, ?) on conflict(kind, ref) do update set data = excluded.data").bind(slug, JSON.stringify(data)).run();
+      return done('products', `Saved "${data.name}".`);
+    }
+
+    /* testimonials */
+    if (path === '/admin/testimonials') {
+      const id = int(f, 'id');
+      const row = { quote: str(f, 'quote', 3000), name: str(f, 'name', 120), role: str(f, 'role', 120), sort: int(f, 'sort'), published: f.get('published') ? 1 : 0 };
+      if (!row.quote) return back(`/admin?tab=testimonials${id ? '&edit=' + id : ''}`, 'The testimonial text is needed.');
+      const old = id ? await env.DB.prepare('select photo from testimonials where id = ?').bind(id).first() : null;
+      const photo = await putImage(env, f.get('photo'), 't') ?? (f.get('remove_photo') ? null : old?.photo ?? null);
+      if (old?.photo && old.photo !== photo && !old.photo.startsWith('/')) ctx.waitUntil(dropImage(env, old.photo));
+      const cols = Object.keys(row).concat('photo'), vals = Object.values(row).concat(photo);
+      if (id) await env.DB.prepare(`update testimonials set ${cols.map(c => c + ' = ?').join(', ')} where id = ?`).bind(...vals, id).run();
+      else await env.DB.prepare(`insert into testimonials (${cols}) values (${cols.map(() => '?')})`).bind(...vals).run();
+      return done('testimonials', id ? 'Saved.' : 'Testimonial added.');
+    }
+    if (path === '/admin/testimonials/delete') {
+      const row = await env.DB.prepare('delete from testimonials where id = ? returning photo, name').bind(int(f, 'id')).first();
+      if (row?.photo && !row.photo.startsWith('/')) ctx.waitUntil(dropImage(env, row.photo));
+      return done('testimonials', row ? `Deleted the testimonial${row.name ? ' from ' + row.name : ''}.` : 'Already deleted.');
+    }
+
+    /* tarot section */
+    if (path === '/admin/tarot') {
+      const prev = tarotFrom(store().settings);
+      const sessions = [];
+      for (let i = 0; i < 8; i++) {
+        const name = str(f, `name_${i}`, 120);
+        if (name) sessions.push({ name, what: str(f, `what_${i}`, 400), spread: str(f, `spread_${i}`, 40), price: str(f, `price_${i}`, 60) });
+      }
+      const image = await putImage(env, f.get('cert_image'), 'c') ?? (f.get('remove_cert_image') ? '' : prev.cert?.image || '');
+      if (prev.cert?.image && prev.cert.image !== image) ctx.waitUntil(dropImage(env, prev.cert.image));
+      const tarot = {
+        show: !!f.get('show'), lede: str(f, 'lede', 800) || DEFAULT_TAROT.lede, sessions,
+        cert: { title: str(f, 'cert_title', 160), by: str(f, 'cert_by', 160), image },
+      };
+      await env.DB.prepare("insert into settings (key, value) values ('tarot', ?) on conflict(key) do update set value = excluded.value").bind(JSON.stringify(tarot)).run();
+      return done('tarot', 'Tarot section saved.');
+    }
+
+    /* pages and original journal posts */
+    if (path === '/admin/content') {
+      const kind = str(f, 'kind') === 'post' ? 'post' : 'page', slug = str(f, 'slug', 200);
+      const orig = (kind === 'page' ? originals().pages : originals().posts).find(p => p.slug === slug);
+      if (!orig) return back('/admin?tab=content', 'That page no longer exists.');
+      if (f.get('reset')) {
+        await env.DB.prepare('delete from edits where kind = ? and ref = ?').bind(kind, slug).run();
+        return done('content', `"${orig.title}" is back to its original text.`);
+      }
+      const data = { title: str(f, 'title', 200) || orig.title, content: str(f, 'content', 100_000), hidden: !f.get('published') };
+      await env.DB.prepare('insert into edits (kind, ref, data) values (?, ?, ?) on conflict(kind, ref) do update set data = excluded.data').bind(kind, slug, JSON.stringify(data)).run();
+      return done('content', `Saved "${data.title}".`);
+    }
+
+    /* new journal posts */
+    if (path === '/admin/posts') {
+      const id = int(f, 'id');
+      const row = { title: str(f, 'title', 200), content: str(f, 'content', 100_000), published: f.get('published') ? 1 : 0 };
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(str(f, 'date')) ? str(f, 'date') + ' 09:00:00' : null;
+      if (!row.title) return back('/admin?tab=content&new=post', 'A title is needed.');
+      let slug;
+      if (id) slug = (await env.DB.prepare('select slug from posts where id = ?').bind(id).first())?.slug;
+      if (!slug) {
+        const st = store();
+        const taken = new Set([...st.pages.map(p => p.slug), ...st.posts.map(p => p.slug), ...originals().pages.map(p => p.slug),
+          'admin', 'media', 'api', 'blogs', 'services', 'workshops', 'podcast', 'shiva', 'rudraksha', 'medhh-shop', 'shop', 'product', 'dosha-quiz', 'testimonials']);
+        const base = slugify(row.title); slug = base;
+        for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`;
+      }
+      const old = id ? await env.DB.prepare('select image from posts where id = ?').bind(id).first() : null;
+      const image = await putImage(env, f.get('image'), 'b') ?? (f.get('remove_image') ? null : old?.image ?? null);
+      if (old?.image && old.image !== image) ctx.waitUntil(dropImage(env, old.image));
+      if (id) await env.DB.prepare(`update posts set title = ?, content = ?, published = ?, image = ?${date ? ', date = ?' : ''} where id = ?`).bind(row.title, row.content, row.published, image, ...(date ? [date] : []), id).run();
+      else await env.DB.prepare(`insert into posts (slug, title, content, published, image${date ? ', date' : ''}) values (?, ?, ?, ?, ?${date ? ', ?' : ''})`).bind(slug, row.title, row.content, row.published, image, ...(date ? [date] : [])).run();
+      return done('content', id ? 'Post saved.' : `Published "${row.title}".`);
+    }
+    if (path === '/admin/posts/delete') {
+      const row = await env.DB.prepare('delete from posts where id = ? returning image, title').bind(int(f, 'id')).first();
+      if (row) ctx.waitUntil(dropImage(env, row.image));
+      return done('content', row ? `Deleted "${row.title}".` : 'Already deleted.');
+    }
+
+    /* payments and reminders */
+    if (path === '/admin/payments') {
+      const id = int(f, 'id');
+      const row = {
+        name: str(f, 'name', 120), phone: str(f, 'phone', 30), email: str(f, 'email', 200).toLowerCase(), item: str(f, 'item', 200),
+        amount: int(f, 'amount'), pay_link: link(f, 'pay_link'), note: str(f, 'note', 600), status: str(f, 'status') === 'paid' ? 'paid' : 'pending',
+      };
+      if (!row.name || !row.item) return back(`/admin?tab=payments${id ? '&edit=' + id : ''}`, 'A name and what it is for are needed.');
+      if (!row.phone && !row.email) return back(`/admin?tab=payments${id ? '&edit=' + id : ''}`, 'Add a WhatsApp number or an email so reminders can reach them.');
+      if (row.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(row.email)) return back(`/admin?tab=payments${id ? '&edit=' + id : ''}`, 'That email address does not look right.');
+      const cols = Object.keys(row), vals = Object.values(row);
+      if (id) await env.DB.prepare(`update payments set ${cols.map(c => c + ' = ?').join(', ')} where id = ?`).bind(...vals, id).run();
+      else await env.DB.prepare(`insert into payments (${cols}) values (${cols.map(() => '?')})`).bind(...vals).run();
+      return done('payments', id ? 'Saved.' : `Added ${row.name}. First reminder in ${REMIND_EVERY_DAYS} days.`);
+    }
+    if (path === '/admin/payments/status') {
+      const paid = str(f, 'status') === 'paid';
+      // back to pending restarts the 7-day clock
+      const row = await env.DB.prepare(`update payments set status = ?${paid ? '' : ", last_reminded = datetime('now')"} where id = ? returning name`).bind(paid ? 'paid' : 'pending', int(f, 'id')).first();
+      return done('payments', row ? (paid ? `Marked ${row.name} as paid. Reminders stopped.` : `${row.name} is pending again.`) : 'Not found.');
+    }
+    if (path === '/admin/payments/remind') {
+      // logs the reminder and opens WhatsApp with the message ready to send
+      const row = await env.DB.prepare("update payments set last_reminded = datetime('now'), reminders = reminders + 1 where id = ? returning *").bind(int(f, 'id')).first();
+      invalidate();
+      if (!row?.phone) return back('/admin?tab=payments', 'No WhatsApp number for this person.');
+      return new Response(null, { status: 303, headers: { Location: waTo(row.phone, reminderText(row)) } });
+    }
+    if (path === '/admin/payments/delete') {
+      const row = await env.DB.prepare('delete from payments where id = ? returning name').bind(int(f, 'id')).first();
+      return done('payments', row ? `Removed ${row.name}.` : 'Already removed.');
+    }
+
+    /* site settings */
+    if (path === '/admin/settings') {
+      const keys = [...SITE_FIELDS.map(([k]) => 'site_' + k), 'site_announce', 'site_announce_link'];
+      await env.DB.batch(keys.map(k => env.DB.prepare('insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value')
+        .bind(k, k.endsWith('announce_link') ? (link(f, k) || (str(f, k, 300).startsWith('/') ? str(f, k, 300) : '')) : str(f, k, 300))));
+      return done('settings', 'Site settings saved.');
     }
   } catch (e) {
     console.error('admin error:', e);

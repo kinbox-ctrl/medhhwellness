@@ -5,14 +5,15 @@ import { first, more } from './new-testimonials.js';
 import site from '../import/site.json';
 import { dbUrl, loadFromPg } from '../pg/client.js';
 import { enrich, sortFeatured } from './catalog.js';
-import { loadDynamic, toProduct } from './dynamic.js';
+import { loadDynamic, toProduct, mediaUrl } from './dynamic.js';
+import { tarotFrom } from './tarot.js';
 
 const REFRESH_MS = 5 * 60_000;
 // WordPress/WooCommerce system pages and leftovers we don't render.
 const HIDDEN = new Set(['home', 'home-old', 'cart', 'checkout', 'my-account', 'shop-with-us', 'medhh-shop', 'blogs']);
 
 let state = null, loadedAt = 0, loading = null;
-let dyn = { workshops: [], products: [], settings: {}, version: 0 }, merged = null, mergedFor = null;
+let dyn = { workshops: [], products: [], settings: {}, testimonials: [], edits: [], posts: [], version: 0 }, merged = null, mergedFor = null;
 
 // Strip WordPress page-builder leftovers: the programme sidebar menu, "Enroll Now" stubs,
 // and a first heading that just repeats the page title.
@@ -73,19 +74,55 @@ export async function ensureStore(env, ctx, { fresh = false } = {}) {
   return store();
 }
 
-// The bundled/Postgres catalogue plus products, workshops and settings from /admin.
+const initials = name => (name || '').replace(/^Dr\.?\s*/, '').split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
+
+// The bundled/Postgres catalogue plus everything changed in /admin: added and edited products,
+// workshops, settings, testimonials, page and journal edits, new journal posts.
 export function store() {
   if (!state) return null;
   if (merged && mergedFor?.state === state && mergedFor.dyn === dyn) return merged;
+  const edit = kind => new Map(dyn.edits.filter(e => e.kind === kind).map(e => [e.ref, e.data]));
+  const pe = edit('product'), ge = edit('page'), oe = edit('post');
+
+  // products: original ones with their admin edits (hidden ones dropped), plus added ones
+  const base = state.products.flatMap(p => {
+    const e = pe.get(p.slug);
+    if (!e) return [p];
+    if (e.hidden) return [];
+    return [enrich({ ...p, ...e, images: e.image ? [mediaUrl(e.image)] : p.images, ...(e.category ? { category: e.category } : {}) })];
+  });
   const extra = dyn.products.filter(p => p.published).map(toProduct).map(enrich);
-  const products = extra.length ? [...extra, ...state.products].sort(sortFeatured) : state.products;
+  const products = [...extra, ...base].sort(sortFeatured);
+
+  // pages and posts: edits applied, hidden ones dropped; new posts from /admin added
+  const apply = (list, edits) => list.flatMap(x => { const e = edits.get(x.slug); return !e ? [x] : e.hidden ? [] : [{ ...x, ...e }]; });
+  const pages = apply(state.pages, ge);
+  const newPosts = dyn.posts.filter(p => p.published).map(p => ({
+    id: 2_000_000 + p.id, slug: p.slug, title: p.title, content: p.content, date: p.date.replace(' ', 'T'), modified: p.date.replace(' ', 'T'),
+    image: p.image ? mediaUrl(p.image) : undefined, admin: true,
+  }));
+  const posts = [...newPosts, ...apply(state.posts, oe)].sort((a, b) => b.date.localeCompare(a.date));
+
+  // testimonials: once /admin has taken them over, D1 is the list
+  const testimonials = dyn.settings.testimonials_seeded
+    ? dyn.testimonials.filter(t => t.published).map(t => ({ quote: t.quote, name: t.name, role: t.role, photo: t.photo ? mediaUrl(t.photo) : '', initials: initials(t.name) }))
+    : state.testimonials;
+
   merged = {
     ...state,
-    products,
+    products, pages, posts, testimonials,
     workshops: dyn.workshops,
     settings: dyn.settings,
-    bySlug: { ...state.bySlug, product: extra.length ? new Map(products.map(p => [p.slug, p])) : state.bySlug.product },
+    tarot: tarotFrom(dyn.settings),
+    bySlug: {
+      page: new Map(pages.map(p => [p.slug, p])),
+      post: new Map(posts.map(p => [p.slug, p])),
+      product: new Map(products.map(p => [p.slug, p])),
+    },
   };
   mergedFor = { state, dyn };
   return merged;
 }
+
+// The original catalogue, pages and posts before any admin edits (for the admin lists).
+export const originals = () => state;

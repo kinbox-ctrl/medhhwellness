@@ -1,7 +1,7 @@
 /* Medhh admin: calm, readable, works on a phone. */
 :root{
-  --paper:#f4eee3; --card:#fffdf8; --ink:#1c1a2b; --soft:#5a5568; --line:rgba(28,26,43,.13);
-  --saffron:#d9822b; --saffron-2:#f0a24f; --clay:#b5563a; --ok:#3f6b4a;
+  --paper:#f6f1e6; --card:#fffdf8; --ink:#2f3716; --soft:#686b65; --line:rgba(47,55,22,.14);
+  --saffron:#4f5b35; --saffron-2:#9aa86a; --clay:#b4281f; --ok:#3f6b4a;
   --serif:"Cormorant Garamond", Georgia, serif; --sans:"Manrope", system-ui, sans-serif;
 }
 *{box-sizing:border-box}
@@ -52,7 +52,7 @@ fieldset.metal .check{display:inline-flex;margin-right:16px}
 .seg input{width:auto;accent-color:var(--saffron)}
 
 .btn{font:600 15px var(--sans);border:0;border-radius:999px;padding:12px 22px;background:var(--ink);color:var(--paper);cursor:pointer}
-.btn:hover{background:#2c2940}
+.btn:hover{background:#3e4929}
 .link{font:inherit;background:none;border:0;padding:0;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .link.danger{color:var(--clay)}
 .actions{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
@@ -72,3 +72,23 @@ fieldset.metal .check{display:inline-flex;margin-right:16px}
 @media (max-width:480px){.list li{grid-template-columns:auto 1fr;}.list li>a,.list li>form{grid-column:2}}
 .thumbrow{display:flex;align-items:center;gap:14px}
 .thumbrow img{border-radius:8px}
+
+/* full-control additions */
+.wide{margin-top:20px}
+.tabs .dot{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-left:4px;border-radius:999px;background:var(--clay);color:#fff;font-size:11px}
+.stats{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.stat{display:grid;gap:4px;padding:18px 20px;border:1px solid var(--line);border-radius:16px;background:var(--card);text-decoration:none}
+.stat b{font:500 34px/1 var(--serif)} .stat span{color:var(--soft);font-size:14px}
+.stat.warn{border-color:var(--clay);background:#fbefea}
+.help{margin:0;padding-left:18px;display:grid;gap:8px}
+.filter{max-width:320px;margin:6px 0 4px}
+.round{border-radius:50% !important}
+.mono{font:13.5px/1.6 ui-monospace,Consolas,monospace}
+.tarot-row{display:grid;gap:8px;grid-template-columns:1.4fr .6fr .9fr;padding:10px 0;border-top:1px solid var(--line)}
+.tarot-row textarea{grid-column:1/-1}
+@media (max-width:560px){.tarot-row{grid-template-columns:1fr}}
+.due{border-color:var(--clay);margin:0 0 20px}
+.small-btn{padding:8px 14px;font-size:13px}
+.list li > span:empty{display:none}
+.list li.pay{grid-template-columns:auto 1fr auto auto auto}
+@media (max-width:480px){.list li.pay{grid-template-columns:auto 1fr}}

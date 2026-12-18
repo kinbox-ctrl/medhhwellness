@@ -30,3 +30,15 @@ document.querySelectorAll('input[type=file][data-resize]').forEach(input => inpu
     if (small !== f) { const dt = new DataTransfer(); dt.items.add(small); input.files = dt.files; }
   } catch { /* upload the original */ }
 }));
+
+// "Undo all changes" style buttons inside a form
+document.querySelectorAll('[data-confirm-btn]').forEach(b => b.addEventListener('click', e => {
+  if (!confirm(b.dataset.confirmBtn)) e.preventDefault();
+}));
+// filter long lists by name
+document.querySelectorAll('input[data-filter]').forEach(input => input.addEventListener('input', () => {
+  const q = input.value.trim().toLowerCase();
+  document.querySelectorAll(input.dataset.filter + ' > li').forEach(li => { li.hidden = q && !li.dataset.name.includes(q); });
+}));
+// after opening WhatsApp in a new tab, refresh this one so the reminder shows as sent
+document.querySelectorAll('[data-reload]').forEach(b => b.closest('form').addEventListener('submit', () => setTimeout(() => location.reload(), 800)));

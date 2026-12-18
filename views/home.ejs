@@ -177,16 +177,8 @@
   </div>
 </section>
 
-<%
-  // Tarot sessions. Certification: set `tarotCert` to e.g. { title: '…', by: '…', img: '/img/…' } once it arrives.
-  const tarotCert = null;
-  const tarot = [
-    ['One question', 'A three-card spread on a single question you bring: what is happening, what helps, where it may lead.', '3 cards'],
-    ['Love and relationships', 'A reading on a connection: what each of you brings, what is in the way and what could open it.', '6 cards'],
-    ['Career and life path', 'The Celtic Cross for a decision or crossroads in work or purpose, read alongside your own intuition.', '10 cards'],
-    ['The year ahead', 'One card for each month and one for the year as a whole, to set intentions and plan your practice.', '13 cards'],
-  ];
-%>
+<% const tarotCert = tarot.cert && tarot.cert.title ? tarot.cert : null; %>
+<% if (tarot.show) { %>
 <section class="section tarot" id="tarot">
   <div class="wrap tarot-in">
     <div class="tarot-deck" aria-hidden="true">
@@ -195,21 +187,34 @@
     <div class="tarot-body">
       <p class="offer-title offer-title-left"><span>Tarot with Monica</span></p>
       <h2>Tarot card <em>readings</em></h2>
-      <p class="tarot-lede">A calm, one-to-one reading on video or in person. The cards are used as a mirror for reflection, to bring clarity to a question and to see your next step more gently.</p>
-      <% if (tarotCert) { %><p class="tarot-cert"><% if (tarotCert.img) { %><img src="<%= tarotCert.img %>" alt="" width="56" height="56" loading="lazy"><% } %><span><b><%= tarotCert.title %></b><%= tarotCert.by %></span></p><% } %>
+      <p class="tarot-lede"><%= tarot.lede %></p>
+      <% if (tarotCert) { %><p class="tarot-cert"><% if (tarotCert.image) { %><img src="<%= mediaUrl(tarotCert.image) %>" alt="" width="56" height="56" loading="lazy"><% } %><span><b><%= tarotCert.title %></b><%= tarotCert.by %></span></p><% } %>
       <ol class="tarot-list">
-        <% tarot.forEach(([name, what, spread]) => { %>
+        <% tarot.sessions.filter(t => t.name).forEach(({ name, what, spread, price }) => { %>
         <li><a href="<%= wa(`Namaste Medhh 🙏 I would like to book a tarot reading: ${name}.`) %>" target="_blank" rel="noopener">
-          <span class="tl-spread"><%= spread %></span>
-          <span class="tl-body"><b><%= name %></b><span><%= what %></span></span>
+          <span class="tl-spread"><%= spread || 'Tarot' %></span>
+          <span class="tl-body"><b><%= name %><% if (price) { %> <em class="tl-price"><%= price %></em><% } %></b><span><%= what %></span></span>
           <span class="tl-go">Book</span>
         </a></li>
         <% }) %>
       </ol>
+      <% if (tarotWorkshops.length) { %>
+      <h3 class="tarot-sub">Upcoming tarot workshops</h3>
+      <ul class="tarot-ws">
+        <% tarotWorkshops.forEach(w => { const dated = w.starts_at && w.status === 'scheduled'; %>
+        <li>
+          <p class="tw-when"><% if (dated) { %><b><%= fmtDate(w.starts_at, { day: 'numeric' }) %></b><small><%= fmtDate(w.starts_at, { month: 'short' }) %></small><% } else { %><b>Soon</b><% } %></p>
+          <div><b><%= w.title %></b><span><%= [dated ? fmtTime(w.starts_at) : 'Dates to come', w.when_note, w.mode].filter(Boolean).join(', ') %></span></div>
+          <a class="btn btn-solid" href="<%= w.link || wa(`Namaste Medhh 🙏 I would like to ${dated ? 'register for' : 'know when'} the tarot workshop "${w.title}"${dated ? ' on ' + fmtDate(w.starts_at) : ' opens'}.`) %>" target="_blank" rel="noopener"><%= dated ? 'Register' : 'Notify me' %></a>
+        </li>
+        <% }) %>
+      </ul>
+      <% } %>
       <p class="fine tarot-note">Readings are for guidance and reflection. They are not a substitute for medical, legal or financial advice.</p>
     </div>
   </div>
 </section>
+<% } %>
 
 <section class="section" id="shop">
   <div class="wrap">

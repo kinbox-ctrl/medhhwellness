@@ -46,9 +46,9 @@
   <header class="top">
     <a class="brand" href="/admin"><img src="/img/logo.png" alt="" width="32" height="32"><span>medhh <em>admin</em></span></a>
     <nav class="tabs" aria-label="Sections">
-      <a href="/admin?tab=workshops"<%- tab === 'workshops' ? ' aria-current="page"' : '' %>>Workshops &amp; podcast</a>
-      <a href="/admin?tab=products"<%- tab === 'products' ? ' aria-current="page"' : '' %>>Shop products</a>
-      <a href="/admin?tab=booking"<%- tab === 'booking' ? ' aria-current="page"' : '' %>>Booking links</a>
+      <% [['overview', 'Overview'], ['workshops', 'Workshops & recordings'], ['products', 'Shop'], ['testimonials', 'Testimonials'], ['tarot', 'Tarot'], ['content', 'Pages & journal'], ['payments', 'Payments'], ['booking', 'Booking links'], ['settings', 'Site settings']].forEach(([k, label]) => { %>
+      <a href="/admin?tab=<%= k %>"<%- tab === k ? ' aria-current="page"' : '' %>><%= label %><% if (k === 'payments' && payments.some(r => r.due)) { %> <span class="dot" title="Reminders due"><%= payments.filter(r => r.due).length %></span><% } %></a>
+      <% }) %>
     </nav>
     <div class="top-end">
       <a class="muted small" href="/" target="_blank" rel="noopener">View site ↗</a>
@@ -68,6 +68,7 @@
           <label><input type="radio" name="kind" value="podcast"<%= val(e, 'kind') === 'podcast' ? ' checked' : '' %>> Podcast episode</label>
         </div>
         <label>Title<input name="title" required maxlength="160" value="<%= val(e, 'title') %>" placeholder="Prāṇāyāma Sādhana · 5 days"></label>
+        <label class="check"><input type="checkbox" name="topic" value="tarot"<%= val(e, 'topic') === 'tarot' ? ' checked' : '' %>> Tarot workshop <small>(also listed in the home page tarot section)</small></label>
         <label>Short description<textarea name="summary" rows="3" maxlength="1200" placeholder="What people will do and who it is for"><%= val(e, 'summary') %></textarea></label>
         <div class="row">
           <label>Date &amp; time <small>(IST)</small><input type="datetime-local" name="starts_at" value="<%= dtLocal(val(e, 'starts_at', null)) %>"></label>
@@ -85,6 +86,12 @@
         <label>Registration or listen link<input type="url" name="link" value="<%= val(e, 'link') %>" placeholder="https://…  (Zoom, Google Form, Cal.com, YouTube, Spotify)"></label>
         <label>Banner photo <small>(optional, landscape works best)</small><input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif" data-resize="1800"></label>
         <% if (val(e, 'image')) { %><div class="thumbrow"><img src="<%= mediaUrl(e.image) %>" alt="" width="120"><label class="check"><input type="checkbox" name="remove_image"> Remove photo</label></div><% } %>
+        <fieldset>
+          <legend>After the session: recording and clips</legend>
+          <p class="muted small">Shown under “Completed sessions” on the workshops page once the date has passed. YouTube links play right on the page (unlisted videos work); Google Drive, Instagram or Zoom links open in a new tab.</p>
+          <label>Full recording link<input type="url" name="recording" value="<%= val(e, 'recording') %>" placeholder="https://youtu.be/…"></label>
+          <label>Clips <small>(one per line; optional title before a “|”)</small><textarea name="clips" rows="3" placeholder="Opening meditation | https://youtube.com/shorts/…&#10;https://www.instagram.com/reel/…"><%= val(e, 'clips') %></textarea></label>
+        </fieldset>
         <label class="check"><input type="checkbox" name="banner"<%= val(e, 'banner') ? ' checked' : '' %>> Show as the homepage banner</label>
         <label class="check"><input type="checkbox" name="published"<%= val(e, 'published', 1) ? ' checked' : '' %>> Visible on the site</label>
         <div class="actions"><button class="btn"><%= e ? 'Save changes' : 'Add' %></button><% if (e) { %><a class="link" href="/admin?tab=workshops">Cancel</a><% } %></div>
@@ -98,7 +105,7 @@
         <% items.slice().reverse().forEach(r => { %>
           <li class="<%= r.published ? '' : 'off' %>">
             <% if (r.image) { %><img src="<%= mediaUrl(r.image) %>" alt="" width="64" height="48"><% } else { %><span class="ph"><%= r.kind === 'podcast' ? '🎙' : '✦' %></span><% } %>
-            <div><b><%= r.title %></b><small><%= r.kind === 'podcast' ? 'Podcast · ' : '' %><%= when(r) %><%= r.banner ? ' · ★ banner' : '' %><%= r.published ? '' : ' · hidden' %></small></div>
+            <div><b><%= r.title %></b><small><%= r.kind === 'podcast' ? 'Podcast · ' : '' %><%= when(r) %><%= r.topic === 'tarot' ? ' · tarot' : '' %><%= r.recording || r.clips ? ' · ▶ recording' : '' %><%= r.banner ? ' · ★ banner' : '' %><%= r.published ? '' : ' · hidden' %></small></div>
             <a class="link" href="/admin?tab=workshops&edit=<%= r.id %>">Edit</a>
             <form method="post" action="/admin/workshops/delete" data-confirm="Delete “<%= r.title %>”?"><input type="hidden" name="id" value="<%= r.id %>"><button class="link danger">Delete</button></form>
           </li>
@@ -106,6 +113,33 @@
         </ul>
       </div>
     </section>
+
+  <% } else if (tab === 'products' && orig) { const pe = productEdits[orig.slug] || {}; const cur = { ...orig, ...pe }; %>
+    <form class="card" method="post" action="/admin/products/original" enctype="multipart/form-data">
+      <h2>Edit “<%= orig.name %>”</h2>
+      <p class="muted small">An original product from the shop. Your changes sit on top of it; “Undo all changes” brings the original back.</p>
+      <input type="hidden" name="slug" value="<%= orig.slug %>">
+      <label>Name<input name="name" maxlength="160" value="<%= cur.name %>"></label>
+      <div class="row">
+        <label>Price (₹) <small>0 = price on request</small><input type="number" name="price" min="0" value="<%= cur.price %>"></label>
+        <label>Category <small>(blank = automatic)</small>
+          <select name="category"><option value="">Automatic (<%= orig.catName %>)</option>
+            <% categoryList.forEach(c => { %><option value="<%= c.slug %>"<%= pe.category === c.slug ? ' selected' : '' %>><%= c.name %></option><% }) %>
+          </select>
+        </label>
+      </div>
+      <label>One-line description<textarea name="short" rows="2" maxlength="600"><%= cur.short %></textarea></label>
+      <label>Full description<textarea name="description" rows="7" maxlength="8000"><%= cur.description %></textarea></label>
+      <div class="thumbrow"><% if (pe.image || orig.image) { %><img src="<%= pe.image ? mediaUrl(pe.image) : orig.image %>" alt="" width="90"><% } %>
+        <label>New photo <small>(replaces the current one)</small><input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif" data-resize="1400"></label></div>
+      <% if (pe.image) { %><label class="check"><input type="checkbox" name="remove_image"> Remove my photo</label><% } %>
+      <div class="row">
+        <label class="check"><input type="checkbox" name="in_stock"<%= cur.inStock !== false ? ' checked' : '' %>> In stock</label>
+        <label class="check"><input type="checkbox" name="published"<%= pe.hidden ? '' : ' checked' %>> Visible in the shop</label>
+      </div>
+      <div class="actions"><button class="btn">Save changes</button><a class="link" href="/admin?tab=products">Cancel</a>
+        <% if (Object.keys(pe).length) { %><button class="link danger" name="reset" value="1" formnovalidate data-confirm-btn="Undo all changes to this product?">Undo all changes</button><% } %></div>
+    </form>
 
   <% } else if (tab === 'products') { const e = edit; %>
     <section class="grid2">
@@ -158,6 +192,241 @@
         </ul>
       </div>
     </section>
+    <section class="card wide">
+      <h2>Original products (<%= originals.length %>)</h2>
+      <p class="muted small">Change price, stock, photo or text, or hide a product from the shop.</p>
+      <input class="filter" type="search" placeholder="Filter by name…" data-filter="#origList">
+      <ul class="list" id="origList">
+      <% originals.forEach(p => { const pe = productEdits[p.slug] || {}; const img = pe.image ? mediaUrl(pe.image) : p.image; %>
+        <li class="<%= pe.hidden ? 'off' : '' %>" data-name="<%= p.name.toLowerCase() %>">
+          <% if (img) { %><img src="<%= img %>" alt="" width="48" height="48" loading="lazy"><% } else { %><span class="ph">◆</span><% } %>
+          <div><b><a href="/product/<%= p.slug %>/" target="_blank" rel="noopener"><%= pe.name || p.name %></a></b><small><%= p.catName %> · <%= (pe.price ?? p.price) ? inr(pe.price ?? p.price) : 'on request' %><%= pe.inStock === false || (!('inStock' in pe) && !p.inStock) ? ' · out of stock' : '' %><%= pe.hidden ? ' · hidden' : '' %><%= Object.keys(pe).length ? ' · edited' : '' %></small></div>
+          <a class="link" href="/admin?tab=products&orig=<%= encodeURIComponent(p.slug) %>">Edit</a><span></span>
+        </li>
+      <% }) %>
+      </ul>
+    </section>
+
+  <% } else if (tab === 'overview') { %>
+    <section class="stats">
+      <a class="stat" href="/admin?tab=workshops"><b><%= stats.upcoming %></b><span>upcoming sessions</span></a>
+      <a class="stat" href="/admin?tab=workshops"><b><%= stats.recorded %>/<%= stats.past %></b><span>completed sessions with recordings</span></a>
+      <a class="stat<%= stats.due ? ' warn' : '' %>" href="/admin?tab=payments"><b><%= stats.pending %></b><span>pending payments<%= stats.owed ? ', ' + inr(stats.owed) : '' %><%= stats.due ? ' · ' + stats.due + ' reminder' + (stats.due > 1 ? 's' : '') + ' due' : '' %></span></a>
+      <a class="stat" href="/admin?tab=products"><b><%= stats.products %></b><span>products in the shop<%= stats.hiddenProducts ? ', ' + stats.hiddenProducts + ' hidden' : '' %></span></a>
+      <a class="stat" href="/admin?tab=testimonials"><b><%= stats.testimonials %></b><span>testimonials</span></a>
+      <a class="stat" href="/admin?tab=content"><b><%= stats.posts %></b><span>journal posts, <%= stats.pages %> pages</span></a>
+    </section>
+    <section class="card wide">
+      <h2>What you can change here</h2>
+      <ul class="help">
+        <li><a href="/admin?tab=workshops">Workshops &amp; recordings</a>: add workshops, tarot workshops and podcast episodes; after a session, add the full recording and clips.</li>
+        <li><a href="/admin?tab=products">Shop</a>: add products, or edit, re-price, re-photograph or hide any existing one.</li>
+        <li><a href="/admin?tab=testimonials">Testimonials</a>: add, edit, reorder, hide or delete, with a photo.</li>
+        <li><a href="/admin?tab=tarot">Tarot</a>: sessions, prices, your certification, or hide the section.</li>
+        <li><a href="/admin?tab=content">Pages &amp; journal</a>: edit the text of any page or post, hide one, or write a new journal post.</li>
+        <li><a href="/admin?tab=payments">Payments</a>: keep track of who still has to pay; reminders every <%= remindEvery %> days.</li>
+        <li><a href="/admin?tab=settings">Site settings</a>: WhatsApp number, phone, email, social links and the message in the moving top bar.</li>
+      </ul>
+      <p class="muted small">Changes show on the site within a minute.</p>
+    </section>
+
+  <% } else if (tab === 'testimonials') { const e = edit; %>
+    <section class="grid2">
+      <form class="card" method="post" action="/admin/testimonials" enctype="multipart/form-data">
+        <h2><%= e ? 'Edit testimonial' : 'Add a testimonial' %></h2>
+        <% if (e) { %><input type="hidden" name="id" value="<%= e.id %>"><% } %>
+        <label>What they said<textarea name="quote" rows="6" maxlength="3000" required><%= val(e, 'quote') %></textarea></label>
+        <div class="row">
+          <label>Name <small>(blank is fine)</small><input name="name" maxlength="120" value="<%= val(e, 'name') %>" placeholder="Aman Garg"></label>
+          <label>Line under the name<input name="role" maxlength="120" value="<%= val(e, 'role', 'साधक') %>"></label>
+        </div>
+        <label>Photo <small>(optional, square)</small><input type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/avif" data-resize="600"></label>
+        <% if (val(e, 'photo')) { %><div class="thumbrow"><img src="<%= mediaUrl(e.photo) %>" alt="" width="64" class="round"><label class="check"><input type="checkbox" name="remove_photo"> Remove photo</label></div><% } %>
+        <div class="row">
+          <label>Order <small>(lower shows first; the first three are on the home page)</small><input type="number" name="sort" min="0" value="<%= val(e, 'sort', 0) %>" class="short"></label>
+          <label class="check"><input type="checkbox" name="published"<%= val(e, 'published', 1) ? ' checked' : '' %>> Visible on the site</label>
+        </div>
+        <div class="actions"><button class="btn"><%= e ? 'Save changes' : 'Add testimonial' %></button><% if (e) { %><a class="link" href="/admin?tab=testimonials">Cancel</a><% } %></div>
+      </form>
+      <div class="card">
+        <h2>On the site (<%= testimonials.filter(t => t.published).length %>)</h2>
+        <ul class="list">
+        <% testimonials.forEach(t => { %>
+          <li class="<%= t.published ? '' : 'off' %>">
+            <% if (t.photo) { %><img src="<%= mediaUrl(t.photo) %>" alt="" width="44" height="44" class="round"><% } else { %><span class="ph"><%= (t.name || '?')[0] %></span><% } %>
+            <div><b><%= t.name || 'No name' %></b><small><%= t.quote.slice(0, 90) %>…<%= t.published ? '' : ' · hidden' %> · order <%= t.sort %></small></div>
+            <a class="link" href="/admin?tab=testimonials&edit=<%= t.id %>">Edit</a>
+            <form method="post" action="/admin/testimonials/delete" data-confirm="Delete this testimonial?"><input type="hidden" name="id" value="<%= t.id %>"><button class="link danger">Delete</button></form>
+          </li>
+        <% }) %>
+        </ul>
+      </div>
+    </section>
+
+  <% } else if (tab === 'tarot') { %>
+    <form class="card" method="post" action="/admin/tarot" enctype="multipart/form-data">
+      <h2>Tarot section</h2>
+      <label class="check"><input type="checkbox" name="show"<%= tarot.show ? ' checked' : '' %>> Show the tarot section on the home page</label>
+      <label>Introduction<textarea name="lede" rows="3" maxlength="800"><%= tarot.lede %></textarea></label>
+      <fieldset>
+        <legend>Certification</legend>
+        <div class="row">
+          <label>Certificate title<input name="cert_title" maxlength="160" value="<%= tarot.cert.title %>" placeholder="Certified Tarot Reader"></label>
+          <label>Issued by / year<input name="cert_by" maxlength="160" value="<%= tarot.cert.by %>" placeholder="Name of the academy, 2025"></label>
+        </div>
+        <label>Certificate picture <small>(optional)</small><input type="file" name="cert_image" accept="image/jpeg,image/png,image/webp,image/avif" data-resize="1400"></label>
+        <% if (tarot.cert.image) { %><div class="thumbrow"><img src="<%= mediaUrl(tarot.cert.image) %>" alt="" width="90"><label class="check"><input type="checkbox" name="remove_cert_image"> Remove picture</label></div><% } %>
+        <p class="muted small">Shown under the introduction once a title is filled in.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Sessions <small>(leave a name empty to remove that row)</small></legend>
+        <% for (let i = 0; i < 8; i++) { const t = tarot.sessions[i] || {}; %>
+        <div class="tarot-row">
+          <input name="name_<%= i %>" maxlength="120" value="<%= t.name || '' %>" placeholder="Session name" aria-label="Session <%= i + 1 %> name">
+          <input name="spread_<%= i %>" maxlength="40" value="<%= t.spread || '' %>" placeholder="3 cards" aria-label="Spread">
+          <input name="price_<%= i %>" maxlength="60" value="<%= t.price || '' %>" placeholder="₹1,100 · 30 min" aria-label="Price and length">
+          <textarea name="what_<%= i %>" rows="2" maxlength="400" placeholder="What the reading covers" aria-label="Description"><%= t.what || '' %></textarea>
+        </div>
+        <% } %>
+      </fieldset>
+      <p class="muted small">Tarot workshops are added under <a href="/admin?tab=workshops">Workshops &amp; recordings</a> with “Tarot workshop” ticked.</p>
+      <div class="actions"><button class="btn">Save tarot section</button><a class="link" href="/#tarot" target="_blank" rel="noopener">See it on the site ↗</a></div>
+    </form>
+
+  <% } else if (tab === 'content' && locals.editContent) { const c = editContent; %>
+    <form class="card" method="post" action="/admin/content">
+      <h2>Edit <%= c.kind === 'page' ? 'page' : 'journal post' %>: <%= c.original.title %></h2>
+      <input type="hidden" name="kind" value="<%= c.kind %>"><input type="hidden" name="slug" value="<%= c.slug %>">
+      <label>Title<input name="title" maxlength="200" value="<%= c.title %>"></label>
+      <label>Text <small>(blank line = new paragraph, “## ” = heading, “- ” = bullet, **bold**, [link text](https://…))</small><textarea name="content" rows="22" class="mono"><%= c.content %></textarea></label>
+      <label class="check"><input type="checkbox" name="published"<%= c.hidden ? '' : ' checked' %>> Visible on the site</label>
+      <div class="actions"><button class="btn">Save</button><a class="link" href="/admin?tab=content">Cancel</a><a class="link" href="/<%= c.slug %>/" target="_blank" rel="noopener">Open on the site ↗</a>
+        <button class="link danger" name="reset" value="1" data-confirm-btn="Bring back the original text?">Restore original</button></div>
+    </form>
+
+  <% } else if (tab === 'content' && (locals.newPost || edit)) { const e = edit; %>
+    <form class="card" method="post" action="/admin/posts" enctype="multipart/form-data">
+      <h2><%= e ? 'Edit journal post' : 'New journal post' %></h2>
+      <% if (e) { %><input type="hidden" name="id" value="<%= e.id %>"><% } %>
+      <div class="row">
+        <label>Title<input name="title" required maxlength="200" value="<%= val(e, 'title') %>"></label>
+        <label>Date<input type="date" name="date" value="<%= val(e, 'date', '').slice(0, 10) %>"></label>
+      </div>
+      <label>Text <small>(blank line = new paragraph, “## ” = heading, “- ” = bullet, **bold**)</small><textarea name="content" rows="18" class="mono"><%= val(e, 'content') %></textarea></label>
+      <label>Cover picture <small>(optional, landscape)</small><input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif" data-resize="1800"></label>
+      <% if (val(e, 'image')) { %><div class="thumbrow"><img src="<%= mediaUrl(e.image) %>" alt="" width="120"><label class="check"><input type="checkbox" name="remove_image"> Remove picture</label></div><% } %>
+      <label class="check"><input type="checkbox" name="published"<%= val(e, 'published', 1) ? ' checked' : '' %>> Published</label>
+      <div class="actions"><button class="btn"><%= e ? 'Save' : 'Publish' %></button><a class="link" href="/admin?tab=content">Cancel</a></div>
+    </form>
+
+  <% } else if (tab === 'content') { %>
+    <section class="grid2">
+      <div class="card">
+        <h2>Journal</h2>
+        <p><a class="btn" href="/admin?tab=content&new=post">Write a new post</a></p>
+        <ul class="list">
+        <% newPosts.forEach(r => { %>
+          <li class="<%= r.published ? '' : 'off' %>"><span class="ph">✎</span>
+            <div><b><a href="/<%= r.slug %>/" target="_blank" rel="noopener"><%= r.title %></a></b><small><%= r.date.slice(0, 10) %> · new<%= r.published ? '' : ' · draft' %></small></div>
+            <a class="link" href="/admin?tab=content&edit=<%= r.id %>">Edit</a>
+            <form method="post" action="/admin/posts/delete" data-confirm="Delete “<%= r.title %>”?"><input type="hidden" name="id" value="<%= r.id %>"><button class="link danger">Delete</button></form>
+          </li>
+        <% }) %>
+        <% posts.forEach(p => { const pe = postEdits[p.slug]; %>
+          <li class="<%= pe && pe.hidden ? 'off' : '' %>"><span class="ph">❖</span>
+            <div><b><a href="/<%= p.slug %>/" target="_blank" rel="noopener"><%= pe ? pe.title : p.title %></a></b><small><%= p.date.slice(0, 10) %><%= pe ? (pe.hidden ? ' · hidden' : ' · edited') : '' %></small></div>
+            <a class="link" href="/admin?tab=content&kind=post&slug=<%= encodeURIComponent(p.slug) %>">Edit</a><span></span>
+          </li>
+        <% }) %>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>Pages</h2>
+        <p class="muted small">The text of each page. The home, services, workshops, shop and Shiva pages are laid out by design; their sections are changed in the other tabs.</p>
+        <ul class="list">
+        <% pages.filter(p => p.slug !== 'testimonials').forEach(p => { const pe = pageEdits[p.slug]; %>
+          <li class="<%= pe && pe.hidden ? 'off' : '' %>"><span class="ph">▤</span>
+            <div><b><a href="/<%= p.slug %>/" target="_blank" rel="noopener"><%= pe ? pe.title : p.title %></a></b><small>/<%= p.slug %>/<%= pe ? (pe.hidden ? ' · hidden' : ' · edited') : '' %></small></div>
+            <a class="link" href="/admin?tab=content&kind=page&slug=<%= encodeURIComponent(p.slug) %>">Edit</a><span></span>
+          </li>
+        <% }) %>
+        </ul>
+      </div>
+    </section>
+
+  <% } else if (tab === 'payments') { const e = edit; const due = payments.filter(r => r.due); %>
+    <% if (due.length) { %>
+    <section class="card wide due">
+      <h2>Reminders due (<%= due.length %>)</h2>
+      <p class="muted small">“Send on WhatsApp” opens WhatsApp with the reminder written for you; press send there. The next one is due <%= remindEvery %> days later.</p>
+      <ul class="list">
+      <% due.forEach(r => { %>
+        <li><span class="ph">₹</span>
+          <div><b><%= r.name %></b><small><%= r.item %><%= r.amount ? ' · ' + inr(r.amount) : '' %> · <%= r.reminders %> reminder<%= r.reminders === 1 ? '' : 's' %> so far</small></div>
+          <% if (r.phone) { %><form method="post" action="/admin/payments/remind" target="_blank"><input type="hidden" name="id" value="<%= r.id %>"><button class="btn small-btn" data-reload>Send on WhatsApp</button></form><% } else { %><small class="muted">email only</small><% } %>
+          <form method="post" action="/admin/payments/status"><input type="hidden" name="id" value="<%= r.id %>"><input type="hidden" name="status" value="paid"><button class="link">Mark paid</button></form>
+        </li>
+      <% }) %>
+      </ul>
+    </section>
+    <% } %>
+    <section class="grid2">
+      <form class="card" method="post" action="/admin/payments">
+        <h2><%= e ? 'Edit' : 'Add a pending payment' %></h2>
+        <% if (e) { %><input type="hidden" name="id" value="<%= e.id %>"><% } %>
+        <div class="row">
+          <label>Name<input name="name" required maxlength="120" value="<%= val(e, 'name') %>"></label>
+          <label>For<input name="item" required maxlength="200" value="<%= val(e, 'item') %>" placeholder="Prāṇāyāma Sādhana, 20 Dec"></label>
+        </div>
+        <div class="row">
+          <label>WhatsApp number<input type="tel" name="phone" maxlength="30" value="<%= val(e, 'phone') %>" placeholder="98765 43210"></label>
+          <label>Email <small>(optional)</small><input type="email" name="email" maxlength="200" value="<%= val(e, 'email') %>"></label>
+        </div>
+        <div class="row">
+          <label>Amount (₹)<input type="number" name="amount" min="0" value="<%= val(e, 'amount', '') %>"></label>
+          <label>Payment link <small>(optional, UPI / Razorpay)</small><input type="url" name="pay_link" value="<%= val(e, 'pay_link') %>" placeholder="https://rzp.io/…"></label>
+        </div>
+        <label>Note <small>(only you see this)</small><input name="note" maxlength="600" value="<%= val(e, 'note') %>"></label>
+        <label>Status<select name="status"><option value="pending"<%= val(e, 'status', 'pending') === 'pending' ? ' selected' : '' %>>Pending</option><option value="paid"<%= val(e, 'status') === 'paid' ? ' selected' : '' %>>Paid</option></select></label>
+        <p class="muted small">While pending, a reminder is due every <%= remindEvery %> days. People with an email address are also emailed automatically each morning once email sending is set up.</p>
+        <div class="actions"><button class="btn"><%= e ? 'Save' : 'Add' %></button><% if (e) { %><a class="link" href="/admin?tab=payments">Cancel</a><% } %></div>
+      </form>
+      <div class="card">
+        <h2>All payments</h2>
+        <% if (!payments.length) { %><p class="empty">Nothing pending.</p><% } %>
+        <ul class="list">
+        <% payments.forEach(r => { %>
+          <li class="pay <%= r.status === 'paid' ? 'off' : '' %>"><span class="ph"><%= r.status === 'paid' ? '✓' : '₹' %></span>
+            <div><b><%= r.name %></b><small><%= r.item %><%= r.amount ? ' · ' + inr(r.amount) : '' %> · <%= r.status === 'paid' ? 'paid' : r.due ? 'reminder due' : 'next reminder ' + r.next.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) %></small></div>
+            <a class="link" href="/admin?tab=payments&edit=<%= r.id %>">Edit</a>
+            <form method="post" action="/admin/payments/status"><input type="hidden" name="id" value="<%= r.id %>"><input type="hidden" name="status" value="<%= r.status === 'paid' ? 'pending' : 'paid' %>"><button class="link"><%= r.status === 'paid' ? 'Undo paid' : 'Mark paid' %></button></form>
+            <form method="post" action="/admin/payments/delete" data-confirm="Remove <%= r.name %>?"><input type="hidden" name="id" value="<%= r.id %>"><button class="link danger">Remove</button></form>
+          </li>
+        <% }) %>
+        </ul>
+      </div>
+    </section>
+
+  <% } else if (tab === 'settings') { %>
+    <form class="card" method="post" action="/admin/settings">
+      <h2>Site settings</h2>
+      <fieldset>
+        <legend>Moving bar at the top</legend>
+        <p class="muted small">Upcoming workshops scroll across the top of every page automatically. Add a message here to include it too, such as an offer or news.</p>
+        <div class="row">
+          <label>Message <small>(optional)</small><input name="site_announce" maxlength="300" value="<%= settings.site_announce || '' %>" placeholder="New: Tarot readings with Monica"></label>
+          <label>Link <small>(optional)</small><input name="site_announce_link" maxlength="300" value="<%= settings.site_announce_link || '' %>" placeholder="/#tarot"></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Contact details and social links</legend>
+        <p class="muted small">Leave blank to keep the current one.</p>
+        <% siteFields.forEach(([k, label, ph]) => { %>
+        <label><%= label %><input name="site_<%= k %>" maxlength="300" value="<%= settings['site_' + k] || '' %>" placeholder="<%= ph %>"></label>
+        <% }) %>
+      </fieldset>
+      <div class="actions"><button class="btn">Save settings</button></div>
+    </form>
 
   <% } else { %>
     <form class="card" method="post" action="/admin/booking">
