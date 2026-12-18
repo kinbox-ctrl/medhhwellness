@@ -1,4 +1,7 @@
-// /admin: one password (the ADMIN_PASSWORD secret), a signed session cookie, and plain HTML forms
+// /admin: one password, a signed session cookie, and plain HTML forms.
+// The first password is the ADMIN_PASSWORD secret. It can be changed in /admin → Site settings: the new one is
+// stored hashed (PBKDF2) in D1 and replaces the secret. Forgotten it? Set a new ADMIN_PASSWORD secret in
+// Cloudflare: a stored password only counts while the secret it was changed under is unchanged.
 // for workshops & podcasts, shop products and booking links. Everything, photos included, goes to D1.
 import { CATEGORIES, METALS } from './catalog.js';
 import { ensureSchema, invalidate, SERVICES, mediaUrl, groupWorkshops } from './dynamic.js';
@@ -29,17 +32,43 @@ const same = async (a, b) => {
 
 const cookieOf = (req, name) => (req.headers.get('cookie') || '').split(/;\s*/).find(c => c.startsWith(name + '='))?.slice(name.length + 1);
 
+/* ---------- password (secret, or the one changed in admin) ---------- */
+
+const PBKDF2_ITER = 100_000; // the most Workers allow
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+async function pbkdf2(password, salt) {
+  const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+  return b64(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: PBKDF2_ITER }, key, 256));
+}
+// The stored password record, if it was made under the current ADMIN_PASSWORD secret.
+async function storedPassword(env) {
+  if (!env.DB) return null;
+  await ensureSchema(env);
+  const row = await env.DB.prepare("select value from settings where key = 'admin_pw'").first().catch(() => null);
+  if (!row) return null;
+  try {
+    const rec = JSON.parse(row.value);
+    return rec.under === await hmac(env.ADMIN_PASSWORD, 'secret-fingerprint') ? rec : null;
+  } catch { return null; }
+}
+async function checkPassword(env, given) {
+  const rec = await storedPassword(env);
+  return rec ? same(await pbkdf2(given, rec.salt), rec.hash) : same(given, env.ADMIN_PASSWORD);
+}
+// Sessions are signed with the secret plus the stored password's salt, so changing the password signs everyone out.
+const signingKey = async env => env.ADMIN_PASSWORD + ':' + ((await storedPassword(env))?.salt || '');
+
 async function isAuthed(req, env) {
   const v = cookieOf(req, COOKIE);
   if (!v || !env.ADMIN_PASSWORD) return false;
   const [exp, sig] = v.split('.');
   if (!(+exp > Date.now())) return false;
-  return same(sig, await hmac(env.ADMIN_PASSWORD, exp));
+  return same(sig, await hmac(await signingKey(env), exp));
 }
 
 const sessionCookie = async (env, secure) => {
   const exp = String(Date.now() + SESSION_DAYS * 86_400_000);
-  return `${COOKIE}=${exp}.${await hmac(env.ADMIN_PASSWORD, exp)}; Path=/admin; HttpOnly; SameSite=Strict; Max-Age=${SESSION_DAYS * 86400}${secure ? '; Secure' : ''}`;
+  return `${COOKIE}=${exp}.${await hmac(await signingKey(env), exp)}; Path=/admin; HttpOnly; SameSite=Strict; Max-Age=${SESSION_DAYS * 86400}${secure ? '; Secure' : ''}`;
 };
 
 // Brute-force brake, per isolate: 10 wrong passwords per IP per 15 minutes.
@@ -111,7 +140,7 @@ export async function handleAdmin(req, env, ctx, url, page) {
     const ip = req.headers.get('cf-connecting-ip') || 'local';
     if ((fails.get(ip) || 0) >= 10) return back('/admin', 'Too many attempts. Try again in 15 minutes.');
     const f = await req.formData();
-    if (!(await same(str(f, 'password', 200), env.ADMIN_PASSWORD))) {
+    if (!(await checkPassword(env, str(f, 'password', 200)))) {
       fails.set(ip, (fails.get(ip) || 0) + 1);
       return back('/admin', 'Wrong password.');
     }
@@ -144,7 +173,7 @@ export async function handleAdmin(req, env, ctx, url, page) {
     const editMap = kind => Object.fromEntries(edits.filter(e => e.kind === kind).map(e => [e.ref, JSON.parse(e.data)]));
     const o = originals();
     const data = {
-      tab, msg: q.get('msg') || '', settings: s.settings, mediaUrl, inr,
+      tab, msg: q.get('msg') || '', settings: Object.fromEntries(Object.entries(s.settings).filter(([k]) => k !== 'admin_pw')), mediaUrl, inr,
       categoryList: CATEGORIES.filter(c => c.group !== 'other'), metals: METALS, services: SERVICES.filter(s => !s.whatsappOnly),
       items: s.workshops, adminProducts: products, edit: null,
       payments: payments.map(r => ({ ...r, due: isDue(r), next: nextReminder(r) })), remindEvery: REMIND_EVERY_DAYS,
@@ -192,7 +221,7 @@ export async function handleAdmin(req, env, ctx, url, page) {
       if (q.get('new') === 'post') data.newPost = true;
     }
     if (tab === 'payments') data.edit = editId ? payments.find(r => r.id === editId) || null : null;
-    if (tab === 'settings') data.siteFields = SITE_FIELDS;
+    if (tab === 'settings') { data.siteFields = SITE_FIELDS; data.pwChanged = (await storedPassword(env))?.at || ''; }
     return view(data);
   }
 
@@ -419,6 +448,23 @@ export async function handleAdmin(req, env, ctx, url, page) {
     if (path === '/admin/payments/delete') {
       const row = await env.DB.prepare('delete from payments where id = ? returning name').bind(int(f, 'id')).first();
       return done('payments', row ? `Removed ${row.name}.` : 'Already removed.');
+    }
+
+    /* admin password */
+    if (path === '/admin/password') {
+      if (Date.now() - failsReset > 15 * 60_000) { fails.clear(); failsReset = Date.now(); }
+      const ip = req.headers.get('cf-connecting-ip') || 'local';
+      if ((fails.get(ip) || 0) >= 10) return back('/admin?tab=settings', 'Too many attempts. Try again in 15 minutes.');
+      const cur = str(f, 'current', 200), next = String(f.get('new') ?? ''), again = String(f.get('again') ?? '');
+      if (!(await checkPassword(env, cur))) { fails.set(ip, (fails.get(ip) || 0) + 1); return back('/admin?tab=settings', 'The current password is not right.'); }
+      if (next.length < 10 || next.length > 200) return back('/admin?tab=settings', 'The new password needs at least 10 characters.');
+      if (next !== again) return back('/admin?tab=settings', 'The two new passwords do not match.');
+      const salt = crypto.randomUUID();
+      const rec = { salt, hash: await pbkdf2(next, salt), under: await hmac(env.ADMIN_PASSWORD, 'secret-fingerprint'), at: new Date().toISOString() };
+      await env.DB.prepare("insert into settings (key, value) values ('admin_pw', ?) on conflict(key) do update set value = excluded.value").bind(JSON.stringify(rec)).run();
+      invalidate();
+      // signed in again with the new key; any other signed-in phone or laptop is signed out
+      return back('/admin?tab=settings', 'Password changed. Other devices have been signed out.', await sessionCookie(env, url.protocol === 'https:'));
     }
 
     /* site settings */

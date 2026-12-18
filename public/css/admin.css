@@ -92,3 +92,53 @@ fieldset.metal .check{display:inline-flex;margin-right:16px}
 .list li > span:empty{display:none}
 .list li.pay{grid-template-columns:auto 1fr auto auto auto}
 @media (max-width:480px){.list li.pay{grid-template-columns:auto 1fr}}
+
+/* ---------- phone ---------- */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.tab-pick{display:none}
+.list li{min-width:0}
+.list li>div{min-width:0;overflow-wrap:anywhere}
+@media (max-width:760px){
+  body{font-size:16px}
+  input,select,textarea{font-size:16px} /* stops iPhone zooming into fields */
+  .top{gap:8px 12px;padding:10px 14px}
+  .brand{font-size:20px}
+  .brand img{width:28px;height:28px}
+  .tabs{display:none}
+  .tab-pick{display:block;order:3;flex:1 1 100%}
+  .tab-pick select{padding:11px 40px 11px 14px;border-radius:12px;font-weight:600;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%232f3716' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 14px center;appearance:none;-webkit-appearance:none}
+  .top-end{gap:12px}
+  .wrap{padding:16px 12px 48px}
+  .card{padding:18px 16px;border-radius:16px}
+  h1{font-size:28px} h2{font-size:23px}
+  .stats{grid-template-columns:1fr 1fr;gap:10px}
+  .stat{padding:14px}
+  .stat b{font-size:28px}
+  .stat span{font-size:13px}
+  .btn{padding:13px 20px;min-height:46px}
+  .actions .btn{flex:1 1 auto}
+  .link{min-height:32px;display:inline-flex;align-items:center}
+  .seg{flex-direction:column}
+  .thumbrow{flex-wrap:wrap}
+  .filter{max-width:none}
+  /* list rows: picture + text on top, actions in a row underneath */
+  .list li,.list li.pay{grid-template-columns:auto minmax(0,1fr);gap:6px 12px;padding:14px 0}
+  .list li>a,.list li>form,.list li>small{grid-column:2;justify-self:start}
+  .list li:has(>form,>a){grid-template-areas:none}
+  .list li>a+form,.list li>form+form{margin-top:-4px}
+  .due .list li>form .btn{width:100%}
+}
+@media (max-width:760px){
+  /* put a row's actions side by side */
+  .list li{display:flex;flex-wrap:wrap;align-items:center}
+  .list li>img,.list li>.ph{flex:0 0 auto}
+  .list li>div{flex:1 1 calc(100% - 70px)}
+  .list li>a,.list li>form,.list li>small{margin-left:60px;margin-right:14px}
+  .list li>a~form,.list li>form~form{margin-left:0}
+}
+@media (max-width:380px){.stats{grid-template-columns:1fr}}
+
+/* tabs wrap instead of scrolling sideways; inputs in a row line up even when one label has a hint */
+@media (min-width:761px){.tabs{flex-wrap:wrap;overflow:visible}}
+.row{align-items:end}
+.tr-n{grid-column:1/-1;font-size:13px;color:var(--soft);font-weight:600}

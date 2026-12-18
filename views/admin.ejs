@@ -45,6 +45,13 @@
 <% } else { %>
   <header class="top">
     <a class="brand" href="/admin"><img src="/img/logo.png" alt="" width="32" height="32"><span>medhh <em>admin</em></span></a>
+    <label class="tab-pick"><span class="sr">Section</span>
+      <select id="tabPick" aria-label="Section">
+        <% [['overview', 'Overview'], ['workshops', 'Workshops & recordings'], ['products', 'Shop'], ['testimonials', 'Testimonials'], ['tarot', 'Tarot'], ['content', 'Pages & journal'], ['payments', 'Payments'], ['booking', 'Booking links'], ['settings', 'Site settings']].forEach(([k, label]) => { %>
+        <option value="/admin?tab=<%= k %>"<%= tab === k ? ' selected' : '' %>><%= label %><%= k === 'payments' && payments.some(r => r.due) ? ' (' + payments.filter(r => r.due).length + ' due)' : '' %></option>
+        <% }) %>
+      </select>
+    </label>
     <nav class="tabs" aria-label="Sections">
       <% [['overview', 'Overview'], ['workshops', 'Workshops & recordings'], ['products', 'Shop'], ['testimonials', 'Testimonials'], ['tarot', 'Tarot'], ['content', 'Pages & journal'], ['payments', 'Payments'], ['booking', 'Booking links'], ['settings', 'Site settings']].forEach(([k, label]) => { %>
       <a href="/admin?tab=<%= k %>"<%- tab === k ? ' aria-current="page"' : '' %>><%= label %><% if (k === 'payments' && payments.some(r => r.due)) { %> <span class="dot" title="Reminders due"><%= payments.filter(r => r.due).length %></span><% } %></a>
@@ -282,6 +289,7 @@
         <legend>Sessions <small>(leave a name empty to remove that row)</small></legend>
         <% for (let i = 0; i < 8; i++) { const t = tarot.sessions[i] || {}; %>
         <div class="tarot-row">
+          <b class="tr-n">Session <%= i + 1 %></b>
           <input name="name_<%= i %>" maxlength="120" value="<%= t.name || '' %>" placeholder="Session name" aria-label="Session <%= i + 1 %> name">
           <input name="spread_<%= i %>" maxlength="40" value="<%= t.spread || '' %>" placeholder="3 cards" aria-label="Spread">
           <input name="price_<%= i %>" maxlength="60" value="<%= t.price || '' %>" placeholder="₹1,100 · 30 min" aria-label="Price and length">
@@ -426,6 +434,17 @@
         <% }) %>
       </fieldset>
       <div class="actions"><button class="btn">Save settings</button></div>
+    </form>
+
+    <form class="card wide" method="post" action="/admin/password">
+      <h2>Admin password</h2>
+      <p class="muted small"><%= pwChanged ? 'Last changed ' + new Date(pwChanged).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) + '.' : 'You are using the password set in Cloudflare.' %> Changing it signs out every other phone or computer. Forgot it? Set a new ADMIN_PASSWORD secret in Cloudflare and sign in with that.</p>
+      <label>Current password<input type="password" name="current" autocomplete="current-password" required></label>
+      <div class="row">
+        <label>New password <small>(at least 10 characters)</small><input type="password" name="new" autocomplete="new-password" minlength="10" maxlength="200" required></label>
+        <label>New password again<input type="password" name="again" autocomplete="new-password" minlength="10" maxlength="200" required></label>
+      </div>
+      <div class="actions"><button class="btn">Change password</button></div>
     </form>
 
   <% } else { %>

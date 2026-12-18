@@ -42,3 +42,6 @@ document.querySelectorAll('input[data-filter]').forEach(input => input.addEventL
 }));
 // after opening WhatsApp in a new tab, refresh this one so the reminder shows as sent
 document.querySelectorAll('[data-reload]').forEach(b => b.closest('form').addEventListener('submit', () => setTimeout(() => location.reload(), 800)));
+
+// phone: section picker
+document.getElementById('tabPick')?.addEventListener('change', e => { location.href = e.target.value; });
