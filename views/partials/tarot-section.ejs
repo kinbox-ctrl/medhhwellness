@@ -8,7 +8,7 @@
       <p class="offer-title offer-title-left"><span>Tarot with Monica</span></p>
       <% if (locals.tarotPage) { %><h1>Tarot card <em>readings</em></h1><% } else { %><h2>Tarot card <em>readings</em></h2><% } %>
       <p class="tarot-lede"><%= tarot.lede %></p>
-      <a class="tarot-prog" href="/tarot/#art-of-tarot"><b>Learn to read Tarot yourself</b><span>The Art of Tarot · 8-week live certification program</span></a>
+      <% if (locals.program && program.show) { %><a class="tarot-prog" href="/tarot/#art-of-tarot"><b>Learn to read Tarot yourself</b><span><%= program.name %><%= program.tagline ? ' · ' + program.tagline : '' %></span></a><% } %>
       <% if (tarotCert) { %><p class="tarot-cert"><% if (tarotCert.image) { %><img src="<%= mediaUrl(tarotCert.image) %>" alt="" width="56" height="56" loading="lazy"><% } %><span><b><%= tarotCert.title %></b><%= tarotCert.by %></span></p><% } %>
       <ol class="tarot-list">
         <% tarot.sessions.filter(t => t.name).forEach(({ name, what, spread, price }) => { %>

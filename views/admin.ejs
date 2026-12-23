@@ -229,7 +229,7 @@
         <li><a href="/admin?tab=workshops">Workshops &amp; recordings</a>: add workshops, tarot workshops and podcast episodes; after a session, add the full recording and clips.</li>
         <li><a href="/admin?tab=products">Shop</a>: add products, or edit, re-price, re-photograph or hide any existing one.</li>
         <li><a href="/admin?tab=testimonials">Testimonials</a>: add, edit, reorder, hide or delete, with a photo.</li>
-        <li><a href="/admin?tab=tarot">Tarot</a>: sessions, prices, your certification, and whether it also shows on the home page.</li>
+        <li><a href="/admin?tab=tarot">Tarot</a>: sessions, prices, your certification, the Art of Tarot program, and whether tarot also shows on the home page.</li>
         <li><a href="/admin?tab=content">Pages &amp; journal</a>: edit the text of any page or post, hide one, or write a new journal post.</li>
         <li><a href="/admin?tab=payments">Payments</a>: keep track of who still has to pay; reminders every <%= remindEvery %> days.</li>
         <li><a href="/admin?tab=settings">Site settings</a>: WhatsApp number, phone, email, social links and the message in the moving top bar.</li>
@@ -299,6 +299,42 @@
       </fieldset>
       <p class="muted small">Tarot workshops are added under <a href="/admin?tab=workshops">Workshops &amp; recordings</a> with “Tarot workshop” ticked.</p>
       <div class="actions"><button class="btn">Save tarot</button><a class="link" href="/tarot/" target="_blank" rel="noopener">See it on the site ↗</a></div>
+    </form>
+
+    <% const P = program; %>
+    <form class="card wide" method="post" action="/admin/tarot-program" id="program">
+      <h2>The Art of Tarot <small class="muted">(certification program)</small></h2>
+      <p class="muted small">The program section on the Tarot page. One item per line; a blank line starts a new paragraph.</p>
+      <label class="check"><input type="checkbox" name="show"<%= P.show ? ' checked' : '' %>> Show the program on the Tarot page</label>
+      <div class="row">
+        <label>Program name<input name="name" maxlength="120" value="<%= P.name %>"></label>
+        <label>Tagline<input name="tagline" maxlength="200" value="<%= P.tagline %>"></label>
+      </div>
+      <label>Big numbers <small>(one per line: number, then label, e.g. “8 weeks”)</small><textarea name="facts" rows="3"><%= P.facts.map(f => f.join(' ')).join('\n') %></textarea></label>
+      <label>Introduction<textarea name="intro" rows="8"><%= P.intro.join('\n\n') %></textarea></label>
+      <fieldset>
+        <legend>What you will learn <small>(leave a title empty to remove that module)</small></legend>
+        <% for (let i = 0; i < Math.max(8, P.modules.length + 2); i++) { const m = P.modules[i] || ['', []]; %>
+        <div class="mod-row">
+          <b class="tr-n">Module <%= i + 1 %></b>
+          <input name="mod_title_<%= i %>" maxlength="160" value="<%= m[0] %>" placeholder="Module title" aria-label="Module <%= i + 1 %> title">
+          <textarea name="mod_points_<%= i %>" rows="<%= Math.max(3, m[1].length + 1) %>" placeholder="One point per line" aria-label="Module <%= i + 1 %> points"><%= m[1].join('\n') %></textarea>
+        </div>
+        <% } %>
+      </fieldset>
+      <label>Program details <small>(one per line as “Label: value”; add batch dates or fees here)</small><textarea name="details" rows="9"><%= P.details.map(([k, v]) => k + ': ' + v).join('\n') %></textarea></label>
+      <div class="row">
+        <label>Program highlights <small>(one per line)</small><textarea name="highlights" rows="8"><%= P.highlights.join('\n') %></textarea></label>
+        <label>Who can join? <small>(one per line)</small><textarea name="who" rows="8"><%= P.who.join('\n') %></textarea></label>
+      </div>
+      <label>Note under “Who can join?”<input name="note" maxlength="200" value="<%= P.note %>"></label>
+      <label>Closing text<textarea name="closing" rows="5"><%= P.closing.join('\n\n') %></textarea></label>
+      <div class="row">
+        <label>Motto<input name="motto" maxlength="160" value="<%= P.motto %>"></label>
+        <label>WhatsApp message when someone presses “Enquire”<input name="enquire" maxlength="500" value="<%= P.enquire %>"></label>
+      </div>
+      <div class="actions"><button class="btn">Save program</button><a class="link" href="/tarot/#art-of-tarot" target="_blank" rel="noopener">See it on the site ↗</a>
+        <% if (programEdited) { %><button class="link danger" name="reset" value="1" formnovalidate data-confirm-btn="Put back the original program text?">Restore original text</button><% } %></div>
     </form>
 
   <% } else if (tab === 'content' && locals.editContent) { const c = editContent; %>

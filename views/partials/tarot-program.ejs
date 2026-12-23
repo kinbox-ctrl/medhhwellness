@@ -1,20 +1,17 @@
-<% const P = program, enrol = wa('Namaste Medhh 🙏 I would like to join The Art of Tarot, the 8-week Tarot Reading Certification Program. Please share the next batch dates and fees.'); %>
+<% const P = program, enrol = wa(P.enquire || `Namaste Medhh 🙏 I would like to join ${P.name}.`); %>
 <section class="tp" id="art-of-tarot" aria-labelledby="tpTitle">
   <div class="wrap tp-in">
     <header class="tp-head">
       <p class="tp-kicker">Certification program</p>
       <h2 id="tpTitle"><%= P.name %></h2>
-      <p class="tp-tag"><%= P.tagline %></p>
-      <ul class="tp-facts">
-        <li><b>8</b><span>weeks</span></li>
-        <li><b>16</b><span>live sessions</span></li>
-        <li><b>78</b><span>cards</span></li>
-      </ul>
+      <% if (P.tagline) { %><p class="tp-tag"><%= P.tagline %></p><% } %>
+      <% if (P.facts.length) { %><ul class="tp-facts"><% P.facts.forEach(([n, l]) => { %><li><b><%= n %></b><span><%= l %></span></li><% }) %></ul><% } %>
       <p class="actions"><a class="btn btn-solid btn-wa" href="<%= enrol %>" target="_blank" rel="noopener">Enquire to join</a><a class="link go" href="#tp-learn">What you will learn</a></p>
     </header>
     <div class="tp-intro"><% P.intro.forEach(t => { %><p><%= t %></p><% }) %></div>
   </div>
 
+  <% if (P.modules.length) { %>
   <div class="wrap tp-learn" id="tp-learn">
     <h3 class="tp-h">What you will learn</h3>
     <ol class="tp-mods">
@@ -26,6 +23,7 @@
       <% }) %>
     </ol>
   </div>
+  <% } %>
 
   <div class="wrap tp-grid">
     <div class="tp-card tp-details">
@@ -33,14 +31,14 @@
       <dl><% P.details.forEach(([k, v]) => { %><div><dt><%= k %></dt><dd><%= v %></dd></div><% }) %></dl>
     </div>
     <div class="tp-side">
-      <div class="tp-card">
+      <% if (P.highlights.length) { %><div class="tp-card">
         <h3 class="tp-h">Program highlights</h3>
         <ul class="tp-ticks"><% P.highlights.forEach(x => { %><li><%= x %></li><% }) %></ul>
-      </div>
+      </div><% } %>
       <div class="tp-card">
         <h3 class="tp-h">Who can join?</h3>
         <ul class="tp-ticks"><% P.who.forEach(x => { %><li><%= x %></li><% }) %></ul>
-        <p class="tp-note">No prior Tarot knowledge is required.</p>
+        <% if (P.note) { %><p class="tp-note"><%= P.note %></p><% } %>
       </div>
     </div>
   </div>
@@ -49,9 +47,9 @@
     <div class="wrap">
       <h3>Your Tarot journey begins here</h3>
       <% P.closing.forEach(t => { %><p><%= t %></p><% }) %>
-      <p class="tp-motto"><%= P.motto %></p>
+      <% if (P.motto) { %><p class="tp-motto"><%= P.motto %></p><% } %>
       <p class="actions"><a class="btn btn-light btn-wa" href="<%= enrol %>" target="_blank" rel="noopener">Begin your journey</a></p>
-      <p class="tp-sub">Begin your journey into the Art of Tarot with Medhh Wellness.</p>
+      <p class="tp-sub">Begin your journey into <%= P.name.replace(/^The /, 'the ') %> with Medhh Wellness.</p>
     </div>
   </div>
 </section>

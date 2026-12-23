@@ -10,7 +10,6 @@ import { markdown, excerpt } from './markdown.js';
 import { chatEnabled, cleanHistory, streamChat } from './chat.js';
 import { render } from './views.gen.js';
 import { sendDueReminders } from './payments.js';
-import { TAROT_PROGRAM } from './tarot.js';
 
 const HELPERS = { config, wa, inr, markdown, excerpt, CATEGORIES, GROUPS, INTENTIONS, fmtDate, fmtTime, mediaUrl, videoOf, clipsOf };
 const bookings = settings => Object.fromEntries(SERVICES.map(s => [s.key, bookingFor(settings, s.key)]));
@@ -65,7 +64,7 @@ async function route(req, env, ctx, url) {
       banner: pickBanner(s.workshops), upcoming: groupWorkshops(s.workshops).upcoming,
       ...meta('Medhh Wellness: Meditation, Pranayama, Vedic Nutrition & Spiritual Mentoring',
         'A sanctuary for holistic wellness. Meditation, pranayama, yoga, Vedic nutrition and spiritual mentoring with Monica Sharma.'),
-      posts: posts.slice(0, 3), testimonials, tarot: s.tarot,
+      posts: posts.slice(0, 3), testimonials, tarot: s.tarot, program: s.program,
       tarotWorkshops: [...g.upcoming, ...g.comingSoon].filter(w => w.topic === 'tarot'),
       featured: products.filter(p => p.image && p.priced && p.cats.includes('bracelets')).slice(0, 2).concat(products.filter(p => p.image && p.cats.includes('bath')).slice(0, 2)),
     });
@@ -109,7 +108,7 @@ async function route(req, env, ctx, url) {
   if (p === '/tarot') {
     return page('tarot', {
       ...meta('Tarot Card Readings & Workshops with Monica | Medhh Wellness', 'One-to-one tarot card readings with Monica Sharma, and The Art of Tarot: an 8-week live Tarot Reading Certification Program with 16 sessions covering all 78 cards.'),
-      tarot: s.tarot, program: TAROT_PROGRAM, tarotWorkshops: [...g.upcoming, ...g.comingSoon].filter(w => w.topic === 'tarot'),
+      tarot: s.tarot, program: s.program, tarotWorkshops: [...g.upcoming, ...g.comingSoon].filter(w => w.topic === 'tarot'),
       recorded: g.past.filter(w => w.topic === 'tarot' && (w.recording || w.clips)),
     });
   }

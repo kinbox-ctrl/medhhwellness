@@ -7,7 +7,7 @@ import { CATEGORIES, METALS } from './catalog.js';
 import { ensureSchema, invalidate, SERVICES, mediaUrl, groupWorkshops } from './dynamic.js';
 import { ensureStore, store, originals } from './store.js';
 import { SITE_FIELDS, inr } from './config.js';
-import { DEFAULT_TAROT, tarotFrom } from './tarot.js';
+import { DEFAULT_TAROT, tarotFrom, TAROT_PROGRAM, programFrom, lines, paras, pairs } from './tarot.js';
 import { isDue, nextReminder, reminderText, waTo, REMIND_EVERY_DAYS } from './payments.js';
 
 const COOKIE = 'medhh_admin';
@@ -207,7 +207,7 @@ export async function handleAdmin(req, env, ctx, url, page) {
       data.testimonials = await all('select * from testimonials order by sort asc, id asc');
       data.edit = editId ? data.testimonials.find(r => r.id === editId) || null : null;
     }
-    if (tab === 'tarot') data.tarot = tarotFrom(s.settings);
+    if (tab === 'tarot') { data.tarot = tarotFrom(s.settings); data.program = programFrom(s.settings); data.programEdited = !!s.settings.tarot_program; }
     if (tab === 'content') {
       data.pageEdits = editMap('page'); data.postEdits = editMap('post');
       data.pages = o.pages; data.posts = o.posts;
@@ -373,6 +373,36 @@ export async function handleAdmin(req, env, ctx, url, page) {
       };
       await env.DB.prepare("insert into settings (key, value) values ('tarot', ?) on conflict(key) do update set value = excluded.value").bind(JSON.stringify(tarot)).run();
       return done('tarot', 'Tarot section saved.');
+    }
+
+    /* The Art of Tarot program */
+    if (path === '/admin/tarot-program') {
+      if (f.get('reset')) {
+        await env.DB.prepare("delete from settings where key = 'tarot_program'").run();
+        return done('tarot', 'Program text is back to the original.');
+      }
+      const modules = [];
+      for (let i = 0; i < 12; i++) {
+        const t = str(f, `mod_title_${i}`, 160);
+        if (t) modules.push([t, lines(str(f, `mod_points_${i}`, 3000)).slice(0, 20)]);
+      }
+      const program = {
+        show: !!f.get('show'),
+        name: str(f, 'name', 120) || TAROT_PROGRAM.name,
+        tagline: str(f, 'tagline', 200),
+        facts: pairs(str(f, 'facts', 400), ' ').slice(0, 4),
+        intro: paras(str(f, 'intro', 6000)),
+        modules,
+        highlights: lines(str(f, 'highlights', 3000)).slice(0, 20),
+        details: pairs(str(f, 'details', 4000), ':').slice(0, 20),
+        who: lines(str(f, 'who', 3000)).slice(0, 20),
+        note: str(f, 'note', 200),
+        enquire: str(f, 'enquire', 500) || TAROT_PROGRAM.enquire,
+        closing: paras(str(f, 'closing', 4000)),
+        motto: str(f, 'motto', 160),
+      };
+      await env.DB.prepare("insert into settings (key, value) values ('tarot_program', ?) on conflict(key) do update set value = excluded.value").bind(JSON.stringify(program)).run();
+      return done('tarot', 'Program saved.');
     }
 
     /* pages and original journal posts */

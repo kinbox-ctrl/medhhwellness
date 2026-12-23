@@ -6,7 +6,7 @@ import site from '../import/site.json';
 import { dbUrl, loadFromPg } from '../pg/client.js';
 import { enrich, sortFeatured } from './catalog.js';
 import { loadDynamic, toProduct, mediaUrl } from './dynamic.js';
-import { tarotFrom } from './tarot.js';
+import { tarotFrom, programFrom } from './tarot.js';
 
 const REFRESH_MS = 5 * 60_000;
 // WordPress/WooCommerce system pages and leftovers we don't render.
@@ -114,6 +114,7 @@ export function store() {
     workshops: dyn.workshops,
     settings: dyn.settings,
     tarot: tarotFrom(dyn.settings),
+    program: programFrom(dyn.settings),
     bySlug: {
       page: new Map(pages.map(p => [p.slug, p])),
       post: new Map(posts.map(p => [p.slug, p])),

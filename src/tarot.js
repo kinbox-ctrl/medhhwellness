@@ -16,9 +16,12 @@ export function tarotFrom(settings) {
 }
 
 // "The Art of Tarot": the 8-week certification programme, as written by Medhh.
+// Defaults; /admin → Tarot → "The Art of Tarot" saves an edited copy in D1 settings (key tarot_program).
 export const TAROT_PROGRAM = {
+  show: true,
   name: 'The Art of Tarot',
   tagline: '8-Week Live Tarot Reading Certification Program',
+  facts: [['8', 'weeks'], ['16', 'live sessions'], ['78', 'cards']],
   intro: [
     'Tarot is more than just reading cards. It is a journey of self-discovery, intuition and understanding the deeper messages and energies that surround us.',
     'The Art of Tarot by Medhh Wellness is an interactive learning program designed to help you understand Tarot from the basics and develop the confidence to conduct your own readings.',
@@ -45,9 +48,20 @@ export const TAROT_PROGRAM = {
     ['Certification', 'Certificate of Completion from Medhh Wellness, upon successful completion of the program and practical assessment.'],
   ],
   who: ['Beginners who wish to learn Tarot from scratch.', 'Individuals interested in spirituality and self-discovery.', 'Yoga, meditation and wellness practitioners.', 'Anyone interested in developing their intuition.', 'Those who wish to learn Tarot reading as a personal practice or explore it professionally.'],
+  note: 'No prior Tarot knowledge is required.',
+  enquire: 'Namaste Medhh 🙏 I would like to join The Art of Tarot, the 8-week Tarot Reading Certification Program. Please share the next batch dates and fees.',
   closing: [
     'Discover the language of Tarot, build a connection with your cards and learn to interpret the messages with confidence and intuition.',
     'At Medhh Wellness, we believe that learning Tarot is not just about understanding the cards; it is about understanding yourself, trusting your intuition and becoming more aware of the journey within.',
   ],
   motto: 'Learn. Connect. Interpret. Evolve.',
 };
+
+export function programFrom(settings) {
+  try { return settings.tarot_program ? { ...TAROT_PROGRAM, ...JSON.parse(settings.tarot_program) } : TAROT_PROGRAM; } catch { return TAROT_PROGRAM; }
+}
+
+// admin form <-> program: plain text boxes, one item per line, paragraphs split by a blank line
+export const lines = t => String(t || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+export const paras = t => String(t || '').split(/\r?\n\s*\r?\n/).map(x => x.replace(/\s*\r?\n\s*/g, ' ').trim()).filter(Boolean);
+export const pairs = (t, sep) => lines(t).map(l => { const i = l.indexOf(sep); return i > 0 ? [l.slice(0, i).trim(), l.slice(i + sep.length).trim()] : [l, '']; });
