@@ -14,3 +14,40 @@ export const DEFAULT_TAROT = {
 export function tarotFrom(settings) {
   try { return settings.tarot ? { ...DEFAULT_TAROT, ...JSON.parse(settings.tarot) } : DEFAULT_TAROT; } catch { return DEFAULT_TAROT; }
 }
+
+// "The Art of Tarot": the 8-week certification programme, as written by Medhh.
+export const TAROT_PROGRAM = {
+  name: 'The Art of Tarot',
+  tagline: '8-Week Live Tarot Reading Certification Program',
+  intro: [
+    'Tarot is more than just reading cards. It is a journey of self-discovery, intuition and understanding the deeper messages and energies that surround us.',
+    'The Art of Tarot by Medhh Wellness is an interactive learning program designed to help you understand Tarot from the basics and develop the confidence to conduct your own readings.',
+    'Through guided lessons, practical exercises and live reading sessions, you will learn to understand the symbolism, meanings and messages behind all 78 Tarot cards and develop your own intuitive connection with the deck.',
+    'Whether you are new to Tarot or looking to deepen your spiritual journey, this program will guide you step by step.',
+  ],
+  modules: [
+    ['Introduction to Tarot', ['Understanding Tarot, its history and purpose.', 'Understanding the structure of a Tarot deck.', 'Introduction to the Major and Minor Arcana.', 'Understanding the symbolism and energy of Tarot cards.']],
+    ['Understanding All 78 Tarot Cards', ['Detailed understanding of all 22 Major Arcana cards.', 'Learning all 56 Minor Arcana cards.', 'Understanding the four suits and their meanings.', 'Upright and reversed card interpretations.', 'Understanding card combinations and how cards relate to each other.']],
+    ['Connecting With Your Tarot Cards', ['How to connect with your Tarot deck.', 'Cleansing and charging your cards.', 'Setting intentions before a reading.', 'Developing intuition and understanding the messages of the cards.', 'Creating your own personal Tarot practice.']],
+    ['Tarot Spreads & Reading Techniques', ['Learning different types of Tarot spreads.', 'Understanding how to interpret multiple cards together.', 'Learning simple and detailed reading layouts.', 'Exploring different themed and intuitive spreads.', 'Understanding how to conduct readings for different questions and situations.']],
+    ['Intuition & Spiritual Connection', ['Strengthening your intuitive abilities.', 'Learning to trust your inner guidance.', 'Understanding energy and awareness during readings.', 'Using Tarot for self-reflection and spiritual growth.', 'Developing a deeper connection with your spiritual journey.']],
+    ['Practical Tarot Reading', ['How to prepare for a Tarot reading.', 'Asking the right questions.', 'Interpreting cards in different situations.', 'Conducting readings for yourself and others.', 'Understanding the ethics and responsibilities of a Tarot reader.', 'Guided practice readings with feedback.']],
+  ],
+  highlights: ['Complete understanding of all 78 Tarot cards.', 'Live interactive classes.', 'Practical demonstrations and guided exercises.', 'Learning different Tarot spreads.', 'Personal practice and interpretation.', 'Guided reading sessions.', 'Opportunity to clarify doubts and develop confidence.'],
+  details: [
+    ['Program', 'The Art of Tarot – Tarot Reading Certification'],
+    ['Duration', '8 Weeks'],
+    ['Format', 'Live Online Classes'],
+    ['Sessions', '16 Live Sessions'],
+    ['Frequency', '2 Classes Per Week'],
+    ['Class duration', '90–120 Minutes'],
+    ['Learning method', 'Theory, demonstrations, practical exercises and guided readings.'],
+    ['Certification', 'Certificate of Completion from Medhh Wellness, upon successful completion of the program and practical assessment.'],
+  ],
+  who: ['Beginners who wish to learn Tarot from scratch.', 'Individuals interested in spirituality and self-discovery.', 'Yoga, meditation and wellness practitioners.', 'Anyone interested in developing their intuition.', 'Those who wish to learn Tarot reading as a personal practice or explore it professionally.'],
+  closing: [
+    'Discover the language of Tarot, build a connection with your cards and learn to interpret the messages with confidence and intuition.',
+    'At Medhh Wellness, we believe that learning Tarot is not just about understanding the cards; it is about understanding yourself, trusting your intuition and becoming more aware of the journey within.',
+  ],
+  motto: 'Learn. Connect. Interpret. Evolve.',
+};

@@ -10,6 +10,7 @@ import { markdown, excerpt } from './markdown.js';
 import { chatEnabled, cleanHistory, streamChat } from './chat.js';
 import { render } from './views.gen.js';
 import { sendDueReminders } from './payments.js';
+import { TAROT_PROGRAM } from './tarot.js';
 
 const HELPERS = { config, wa, inr, markdown, excerpt, CATEGORIES, GROUPS, INTENTIONS, fmtDate, fmtTime, mediaUrl, videoOf, clipsOf };
 const bookings = settings => Object.fromEntries(SERVICES.map(s => [s.key, bookingFor(settings, s.key)]));
@@ -107,8 +108,8 @@ async function route(req, env, ctx, url) {
   }
   if (p === '/tarot') {
     return page('tarot', {
-      ...meta('Tarot Card Readings & Workshops with Monica | Medhh Wellness', 'One-to-one tarot card readings with Monica Sharma, and live tarot workshops. Book a session on WhatsApp.'),
-      tarot: s.tarot, tarotWorkshops: [...g.upcoming, ...g.comingSoon].filter(w => w.topic === 'tarot'),
+      ...meta('Tarot Card Readings & Workshops with Monica | Medhh Wellness', 'One-to-one tarot card readings with Monica Sharma, and The Art of Tarot: an 8-week live Tarot Reading Certification Program with 16 sessions covering all 78 cards.'),
+      tarot: s.tarot, program: TAROT_PROGRAM, tarotWorkshops: [...g.upcoming, ...g.comingSoon].filter(w => w.topic === 'tarot'),
       recorded: g.past.filter(w => w.topic === 'tarot' && (w.recording || w.clips)),
     });
   }
