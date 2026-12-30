@@ -11,6 +11,7 @@
 import { config, inr } from './config.js';
 import { fmtDate, fmtTime } from './dynamic.js';
 import { sendMail, ensureMailLog, icsFor, mailReady } from './mail.js';
+import { ensureGcal, gcalAccount, setGuest } from './gcal.js';
 
 const COOKIE = 'medhh_member';
 const SESSION_DAYS = 30;
@@ -67,6 +68,7 @@ export async function ensureMembers(env) {
     `create index if not exists slots_start on slots (starts_at)`,
   ].map(s => env.DB.prepare(s)));
   await ensureMailLog(env);
+  await ensureGcal(env);
   ready = true;
 }
 
@@ -185,7 +187,20 @@ export async function confirmBooking(env, bookingId, paymentId = '', settings = 
     .bind(paymentId, bookingId).run();
   if (!r.meta.changes) return false;
   await sendBookingMails(env, bookingId, settings);
+  await syncGuest(env, bookingId, settings, true);
   return true;
+}
+
+// Add (or remove) the member as a guest on the session's Google Calendar event, so Google
+// also sends them the invite with the Meet link. Never blocks a booking if Google fails.
+export async function syncGuest(env, bookingId, settings = {}, add = true) {
+  if (settings.gcal_invite === '0') return;
+  try {
+    const b = await env.DB.prepare(`select s.id, s.gcal_event_id, m.email, m.name from bookings b join slots s on s.id = b.slot_id
+      join members m on m.id = b.member_id where b.id = ?`).bind(bookingId).first();
+    if (!b?.gcal_event_id || !(await gcalAccount(env))) return;
+    await setGuest(env, b, b, add);
+  } catch (e) { console.error('gcal guest', e.message); }
 }
 
 export async function sendBookingMails(env, bookingId, settings = {}, { memberOnly = false, update = false } = {}) {

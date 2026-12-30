@@ -426,7 +426,10 @@
           <label>Price (₹) <small>(0 = free)</small><input type="number" name="price" min="0" value="<%= val(e, 'price', 0) %>"></label>
           <label>Places<input type="number" name="capacity" min="1" value="<%= val(e, 'capacity', 10) %>"></label>
         </div>
-        <label>Google Meet link <small>(blank = the default link below)</small><input type="url" name="meet_link" value="<%= val(e, 'meet_link') %>" placeholder="https://meet.google.com/abc-defg-hij"></label>
+        <% if (gcal.account && !(e && e.gcal_event_id)) { %>
+        <label class="check"><input type="checkbox" name="auto_meet" checked data-auto-meet> Create a Google Meet link automatically <small>(in <%= gcal.account.email || 'your Google Calendar' %>)</small></label>
+        <% } %>
+        <label data-meet-field<%= gcal.account && !(e && e.gcal_event_id) ? ' hidden' : '' %>>Google Meet link <small><%= e && e.gcal_event_id ? '(made by Google Calendar; date and time changes update the event)' : '(blank = the default link below)' %></small><input type="url" name="meet_link" value="<%= val(e, 'meet_link') %>" placeholder="https://meet.google.com/abc-defg-hij"<%= e && e.gcal_event_id ? ' readonly' : '' %>></label>
         <% if (!e) { %><label>Repeat weekly <small>(number of weeks, 1 = just this one)</small><input type="number" name="repeat" min="1" max="26" value="1" class="short"></label><% } %>
         <label class="check"><input type="checkbox" name="published"<%= val(e, 'published', 1) ? ' checked' : '' %>> Open for booking</label>
         <div class="actions"><button class="btn"><%= e ? 'Save' : 'Add' %></button><% if (e) { %><a class="link" href="/admin?tab=classes">Cancel</a><% } %></div>
@@ -440,7 +443,7 @@
             <b><%= x.title %></b><%= x.published ? '' : ' <small class="muted">(hidden)</small>' %>
             <small><%= when(x) %> · <%= x.minutes %> min · <%= x.price ? inr(x.price) : 'free' %> · <%= x.taken %>/<%= x.capacity %> booked<%= x.meet ? '' : ' · no Meet link' %></small>
           </summary>
-          <% if (x.meet) { %><p class="small">Meet: <a href="<%= x.meet %>" target="_blank" rel="noopener"><%= x.meet %></a><%= x.meet_link ? '' : ' (default)' %></p><% } else { %><p class="small warn-text">No Google Meet link yet: edit the session or set a default below, then email it.</p><% } %>
+          <% if (x.meet) { %><p class="small">Meet: <a href="<%= x.meet %>" target="_blank" rel="noopener"><%= x.meet %></a><%= x.meet_link ? (x.gcal_event_id ? ' · on Google Calendar' : '') : ' (default)' %></p><% } else { %><p class="small warn-text">No Google Meet link yet: <%= gcal.account ? 'press “Make a Meet link” below' : 'edit the session or set a default below' %>, then email it.</p><% } %>
           <% if (x.bookings.length) { %>
           <ul class="list tight">
           <% x.bookings.forEach(b => { %>
@@ -454,6 +457,7 @@
           <% } else { %><p class="muted small">No bookings yet.</p><% } %>
           <div class="actions">
             <a class="link" href="/admin?tab=classes&edit=<%= x.id %>">Edit</a>
+            <% if (gcal.account && !x.gcal_event_id) { %><form method="post" action="/admin/slots/meet"><input type="hidden" name="id" value="<%= x.id %>"><button class="link">Make a Meet link<%= x.meet_link ? ' on Google Calendar' : '' %></button></form><% } %>
             <% if (x.bookings.some(b => b.status === 'paid') && x.meet) { %><form method="post" action="/admin/slots/mail"><input type="hidden" name="id" value="<%= x.id %>"><button class="link">Email the Meet link to everyone booked</button></form><% } %>
             <form method="post" action="/admin/slots/delete" data-confirm="Delete “<%= x.title %>” on <%= when(x) %>?"><input type="hidden" name="id" value="<%= x.id %>"><button class="link danger">Delete</button></form>
           </div>
@@ -462,6 +466,31 @@
         <% if (done.length) { %><h2 class="sub">Earlier</h2>
         <ul class="list"><% done.slice(0, 15).forEach(x => { %><li class="off"><span class="ph">✓</span><div><b><%= x.title %></b><small><%= when(x) %> · <%= x.bookings.filter(b => b.status === 'paid').length %> attended</small></div><span></span><span></span></li><% }) %></ul><% } %>
       </div>
+    </section>
+    <section class="card wide gcal">
+      <h2>Google Calendar &amp; Meet</h2>
+      <% if (!gcal.ready) { %>
+        <p class="muted small">Connect your Google account once, and every new session gets its own Google Meet link and calendar event automatically. Paid members are added as guests, so Google also emails them the invite.</p>
+        <details class="howto"><summary>How to switch it on (about 10 minutes, once)</summary>
+          <ol class="help">
+            <li>Open <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google Cloud Console</a> while signed in to the Google account that should hold the classes, and create a project, e.g. “Medhh Wellness”.</li>
+            <li>APIs &amp; Services → Library → search <b>Google Calendar API</b> → Enable.</li>
+            <li>APIs &amp; Services → OAuth consent screen (Google Auth Platform): app name “Medhh Wellness”, your email as support and developer contact, audience <b>External</b>. Then under Audience press <b>Publish app</b> (In production). In “Testing” mode Google disconnects it every 7 days.</li>
+            <li>Clients → Create client → <b>Web application</b>. Under Authorised redirect URIs add exactly:<pre class="copy"><%= gcal.redirect %></pre></li>
+            <li>Copy the Client ID and Client secret into Cloudflare → Workers &amp; Pages → medhhwellness → Settings → Variables and Secrets as <code>GOOGLE_CLIENT_ID</code> (text) and <code>GOOGLE_CLIENT_SECRET</code> (secret). Then come back here and press Connect.</li>
+          </ol>
+        </details>
+      <% } else if (!gcal.account) { %>
+        <p class="muted small">Sign in with the Google account whose calendar should hold the classes. Google will say the app is not verified: choose Advanced → Go to Medhh Wellness, and allow calendar access.</p>
+        <form method="post" action="/admin/google/connect"><button class="btn">Connect Google Calendar</button></form>
+      <% } else { %>
+        <p>Connected to <b><%= gcal.account.email || 'Google Calendar' %></b>. New sessions get a Google Meet link automatically.</p>
+        <% if (gcal.account.error) { %><p class="flash err"><%= gcal.account.error %></p><form method="post" action="/admin/google/connect"><button class="btn small-btn">Connect again</button></form><% } %>
+        <form method="post" action="/admin/google/settings" class="stack">
+          <label class="check"><input type="checkbox" name="invite"<%= gcal.invite ? ' checked' : '' %> data-autosubmit> Add members who pay as guests on the event (Google emails them the invite with the Meet link)</label>
+        </form>
+        <form method="post" action="/admin/google/disconnect" data-confirm="Disconnect Google Calendar? Existing Meet links keep working."><button class="link danger">Disconnect</button></form>
+      <% } %>
     </section>
     <section class="grid2">
       <form class="card" method="post" action="/admin/class-settings">

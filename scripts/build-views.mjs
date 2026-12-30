@@ -32,7 +32,7 @@ const LOCALS = [
   // member accounts (/account) and admin: classes, members
   'mode', 'razorpay', 'payTest', 'mailOn', 'FORM_FIELDS', 'FORM_INTRO', 'WAIVER', 'ageFrom', 'ddmmyyyy', 'HOLD_MIN', 'me', 'error', 'bad', 'token',
   'month', 'prev', 'first', 'monthSlots', 'day', 'daySlots', 'soon', 'bookedIds', 'upcomingMine', 'pastMine', 'meetLinkFor', 'istDay', 'today',
-  'slot', 'bk', 'meet', 'rzKey', 'slots', 'members', 'member', 'memberBookings', 'mailLog', 'classSettings', 'link', 'istIso',
+  'slot', 'bk', 'meet', 'rzKey', 'slots', 'members', 'member', 'memberBookings', 'mailLog', 'classSettings', 'link', 'istIso', 'gcal',
 ];
 
 const files = (await walk(root)).sort();

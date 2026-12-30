@@ -9,8 +9,9 @@ import { ensureStore, store, originals } from './store.js';
 import { SITE_FIELDS, inr } from './config.js';
 import { DEFAULT_TAROT, tarotFrom, TAROT_PROGRAM, programFrom, lines, paras, pairs } from './tarot.js';
 import { isDue, nextReminder, reminderText, waTo, REMIND_EVERY_DAYS } from './payments.js';
-import { ensureMembers, slotsWithSeats, confirmBooking, sendBookingMails, resetLink, FORM_FIELDS, WAIVER, ageFrom, ddmmyyyy, istDay, meetLinkFor } from './members.js';
+import { ensureMembers, slotsWithSeats, confirmBooking, sendBookingMails, syncGuest, resetLink, FORM_FIELDS, WAIVER, ageFrom, ddmmyyyy, istDay, meetLinkFor } from './members.js';
 import { mailReady, sendMail } from './mail.js';
+import { gcalReady, gcalAccount, redirectUri, connectUrl, googleCallback, disconnect, createMeetEvent, updateEvent, deleteEvent } from './gcal.js';
 
 const COOKIE = 'medhh_admin';
 const SESSION_DAYS = 7;
@@ -150,6 +151,9 @@ export async function handleAdmin(req, env, ctx, url, page) {
     return back('/admin', null, await sessionCookie(env, url.protocol === 'https:'));
   }
 
+  // Google sends the admin back here from its consent screen (signed state, not the cookie).
+  if (path === '/admin/google/callback' && req.method === 'GET') { await ensureSchema(env); await ensureMembers(env); return googleCallback(req, env, url); }
+
   if (!(await isAuthed(req, env))) {
     if (req.method !== 'GET') return back('/admin', 'Please sign in again.');
     return view({ login: true, msg: url.searchParams.get('msg') || '' });
@@ -238,6 +242,7 @@ export async function handleAdmin(req, env, ctx, url, page) {
       data.classSettings = { booking_email: s.settings.booking_email || '', meet_default: s.settings.meet_default || '' };
       data.mailOn = mailReady(env); data.razorpay = !!(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
       data.mailLog = await all('select * from mail_log order by id desc limit 12');
+      data.gcal = { ready: gcalReady(env), account: await gcalAccount(env), redirect: redirectUri(env, url), invite: s.settings.gcal_invite !== '0' };
       data.istDay = istDay;
     }
     if (tab === 'members') {
@@ -274,18 +279,31 @@ export async function handleAdmin(req, env, ctx, url, page) {
       const back2 = `/admin?tab=classes${id ? '&edit=' + id : ''}`;
       if (!row.title || !row.starts_at) return back(back2, 'A title, date and time are needed.');
       if (row.meet_link && !/^https:\/\/(meet\.google\.com|[\w.-]*zoom\.us)\//.test(row.meet_link)) return back(back2, 'The meeting link should start with https://meet.google.com/');
-      const cols = Object.keys(row);
+      const google = await gcalAccount(env);
+      const autoMeet = google && f.get('auto_meet') && !row.meet_link;
+      const meetNote = async (slotsToLink) => {
+        let made = 0, err = '';
+        for (const x of slotsToLink) { try { await createMeetEvent(env, x); made++; } catch (e) { err = e.message; } }
+        return err ? ` ${made ? `Meet links made for ${made}; ` : ''}Google Meet link could not be made: ${err}` : made ? ` Google Meet link${made > 1 ? 's' : ''} created.` : '';
+      };
       if (id) {
+        const old = await env.DB.prepare('select * from slots where id = ?').bind(id).first();
+        if (old?.gcal_event_id && !row.meet_link) row.meet_link = old.meet_link;
+        const cols = Object.keys(row);
         await env.DB.prepare(`update slots set ${cols.map(c => c + ' = ?').join(', ')} where id = ?`).bind(...Object.values(row), id).run();
-        return done('classes', 'Saved.');
+        let note = '';
+        if (old?.gcal_event_id && google) {
+          try { await updateEvent(env, { ...old, ...row }); } catch (e) { note = ` The Google Calendar event could not be updated: ${e.message}`; }
+        } else if (autoMeet) note = await meetNote([{ ...old, ...row, id }]);
+        return done('classes', 'Saved.' + note);
       }
+      const cols = Object.keys(row);
       const repeat = Math.min(26, Math.max(1, int(f, 'repeat') || 1));
       const t0 = Date.parse(row.starts_at);
-      await env.DB.batch(Array.from({ length: repeat }, (_, i) => {
-        const at = new Date(t0 + i * 7 * 86_400_000 + 5.5 * 3600e3).toISOString().slice(0, 19) + '+05:30';
-        return env.DB.prepare(`insert into slots (${cols}) values (${cols.map(() => '?')})`).bind(...Object.values({ ...row, starts_at: at }));
-      }));
-      return done('classes', repeat > 1 ? `Added ${repeat} weekly sessions of "${row.title}".` : `Added "${row.title}".`);
+      const rows = Array.from({ length: repeat }, (_, i) => ({ ...row, starts_at: new Date(t0 + i * 7 * 86_400_000 + 5.5 * 3600e3).toISOString().slice(0, 19) + '+05:30' }));
+      const res = await env.DB.batch(rows.map(r => env.DB.prepare(`insert into slots (${cols}) values (${cols.map(() => '?')})`).bind(...Object.values(r))));
+      const note = autoMeet ? await meetNote(rows.map((r, i) => ({ ...r, id: res[i].meta.last_row_id }))) : '';
+      return done('classes', (repeat > 1 ? `Added ${repeat} weekly sessions of "${row.title}".` : `Added "${row.title}".`) + note);
     }
     if (path === '/admin/slots/delete') {
       const id = int(f, 'id');
@@ -294,8 +312,35 @@ export async function handleAdmin(req, env, ctx, url, page) {
         await env.DB.prepare('update slots set published = 0 where id = ?').bind(id).run();
         return done('classes', `It has ${paid.n} paid booking${paid.n > 1 ? 's' : ''}, so it was hidden instead of deleted. Contact those people about refunds.`);
       }
+      const old = await env.DB.prepare('select * from slots where id = ?').bind(id).first();
+      let note = '';
+      if (old?.gcal_event_id && await gcalAccount(env)) { try { await deleteEvent(env, old); note = ' Its Google Calendar event was removed too.'; } catch (e) { note = ` Remove it from Google Calendar yourself (${e.message}).`; } }
       await env.DB.batch([env.DB.prepare('delete from bookings where slot_id = ?').bind(id), env.DB.prepare('delete from slots where id = ?').bind(id)]);
-      return done('classes', 'Session deleted.');
+      return done('classes', 'Session deleted.' + note);
+    }
+    if (path === '/admin/slots/meet') {
+      const x = await env.DB.prepare('select * from slots where id = ?').bind(int(f, 'id')).first();
+      if (!x) return done('classes', 'Session not found.');
+      if (!(await gcalAccount(env))) return done('classes', 'Connect Google Calendar first.');
+      try {
+        const linkMade = await createMeetEvent(env, x);
+        const st = await ensureStore(env, ctx, { fresh: true });
+        const { results } = await env.DB.prepare("select id from bookings where slot_id = ? and status = 'paid'").bind(x.id).all();
+        for (const b of results) await syncGuest(env, b.id, st.settings, true);
+        return done('classes', `Google Meet link created: ${linkMade}${results.length ? `. ${results.length} booked ${results.length > 1 ? 'people were' : 'person was'} added to the event; press “Email the Meet link” to email them too.` : ''}`);
+      } catch (e) { return done('classes', e.message); }
+    }
+    if (path === '/admin/google/connect') {
+      if (!gcalReady(env)) return done('classes', 'Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Cloudflare first.');
+      return new Response(null, { status: 303, headers: { Location: await connectUrl(env, url), 'Cache-Control': 'no-store' } });
+    }
+    if (path === '/admin/google/disconnect') {
+      await disconnect(env);
+      return done('classes', 'Google Calendar disconnected. Existing Meet links keep working.');
+    }
+    if (path === '/admin/google/settings') {
+      await env.DB.prepare("insert into settings (key, value) values ('gcal_invite', ?) on conflict(key) do update set value = excluded.value").bind(f.get('invite') ? '1' : '0').run();
+      return done('classes', 'Saved.');
     }
     if (path === '/admin/slots/mail') {
       const id = int(f, 'id');
@@ -313,6 +358,7 @@ export async function handleAdmin(req, env, ctx, url, page) {
       }
       if (to === 'cancelled') {
         await env.DB.prepare("update bookings set status = 'cancelled' where id = ?").bind(id).run();
+        await syncGuest(env, id, st.settings, false);
         return done(str(f, 'from') === 'members' ? 'members' : 'classes', 'Booking cancelled. Refund it in Razorpay if it was paid online.');
       }
     }

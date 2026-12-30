@@ -45,3 +45,11 @@ document.querySelectorAll('[data-reload]').forEach(b => b.closest('form').addEve
 
 // phone: section picker
 document.getElementById('tabPick')?.addEventListener('change', e => { location.href = e.target.value; });
+
+// Classes: "Create a Google Meet link automatically" hides the manual link field; toggles save at once.
+document.querySelectorAll('[data-auto-meet]').forEach(c => {
+  const field = c.closest('form').querySelector('[data-meet-field]');
+  const sync = () => { if (field) field.hidden = c.checked; };
+  c.addEventListener('change', sync); sync();
+});
+document.querySelectorAll('[data-autosubmit]').forEach(c => c.addEventListener('change', () => c.form.submit()));

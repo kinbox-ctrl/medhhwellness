@@ -166,3 +166,8 @@ pre.copy{white-space:pre-wrap;overflow-wrap:anywhere;user-select:all}
 form.stack{display:grid;gap:10px;margin:16px 0}
 .flash.err{background:#f8e6e2;color:var(--clay)}
 @media (max-width:560px){dl.kv>div{grid-template-columns:1fr;gap:2px}}
+
+.gcal .howto{margin-top:10px}
+.gcal .howto summary{cursor:pointer;font-weight:600}
+.gcal .howto ol{padding-left:20px;display:grid;gap:8px}
+.gcal form{margin:8px 0 0}
