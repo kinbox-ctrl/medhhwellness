@@ -1,38 +1,12 @@
 import STOCK from './stock-images.js';
-import site from '../import/site.json';
-// Shop categories are exactly the WordPress (WooCommerce) ones: same names, slugs and nesting,
-// and each imported product keeps the categories it had there. Products added in /admin carry
-// one explicit category. "Shiva Collection" is not a shop category: it only feeds /shiva/.
+import { buildTaxonomy, classify } from './taxonomy.js';
+export { OLD_CATS, OLD_INTENTS } from './taxonomy.js';
+// Shop structure (categories, crystals, intentions, purposes, zodiac, collections) lives in taxonomy.js;
+// /admin can change it, so products are enriched against the current taxonomy.
 const has = (p, ...words) => words.some(w => p.name.toLowerCase().includes(w));
-const word = (p, re) => re.test(p.name);
-export const isShiva = p => p.category === 'shiva' || word(p, /\b(rudraksha|shivling|shiva?|karungali|malas?|mukhi|trishul|damru|nandi)\b/i);
-
-// Shop chip order: each parent followed by its sub-categories.
-const ORDER = ['crystals', 'tumbles-stones', 'tower-points', 'selenite', 'crystal-jewellery', 'bracelets-crystal-jewellery', 'the-heirloom-edit', 'meditation-essential', 'bath-salts'];
-const rank = c => (ORDER.indexOf(c.slug) + 1) || 99;
-export const CATEGORIES = [
-  ...[...site.productCategories].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
-    .map(c => ({ slug: c.slug, name: c.name, parent: c.parent || null, description: c.description || '', image: c.image || null })),
-  { slug: 'shiva', name: 'Shiva Collection', parent: null, hidden: true, description: 'Shown on the Shiva collection page only.' },
-];
-export const SHOP_CATEGORIES = CATEGORIES.filter(c => !c.hidden);
-const catBySlug = new Map(CATEGORIES.map(c => [c.slug, c]));
-// A category plus its parent, as WordPress lists a product under both.
-const withParent = slug => { const c = catBySlug.get(slug); return c ? [slug, ...(c.parent ? [c.parent] : [])] : []; };
-
-// Old shop filter names (before the WordPress categories) -> nearest WordPress category.
-export const OLD_CATS = { gemstones: 'the-heirloom-edit', bracelets: 'bracelets-crystal-jewellery', rings: 'crystal-jewellery', tumbled: 'tumbles-stones', decor: 'selenite', altar: 'selenite', bath: 'bath-salts', sessions: 'meditation-essential', combos: 'all' };
 
 // Rings and jewellery in gold or silver are made to order: never priced online, always a WhatsApp enquiry.
 export const METALS = { none: 'Without metal', silver: 'Silver', gold: 'Gold' };
-
-export const INTENTIONS = [
-  { slug: 'calm', name: 'Calm & Sleep', words: ['amethyst', 'lavender', 'howlite', 'moonstone', 'selenite', 'chamomile', 'larimar', 'aquamarine', 'fluorite', 'epsom', 'angel aura'] },
-  { slug: 'love', name: 'Love & Self-love', words: ['rose', 'rhodonite', 'kunzite', 'ruby', 'garnet', 'pink tiger'] },
-  { slug: 'abundance', name: 'Abundance & Success', words: ['citrine', 'pyrite', 'tiger', 'aventurine', 'jade', 'sunstone', 'topaz', 'carnelian'] },
-  { slug: 'protection', name: 'Protection & Grounding', words: ['tourmaline', 'obsidian', 'hematite', 'smoky', 'jasper', 'unakite', 'tree agate', 'ammonite', 'evil eye', 'rudraksha'] },
-  { slug: 'spirit', name: 'Spiritual Growth', words: ['clear quartz', 'amethyst', 'labradorite', 'lapis', 'sodalite', 'kyanite', 'opal', 'calcite', 'rudraksha', 'chakra', 'selenite'] },
-];
 
 // Stone colours, used to draw a gem when a product has no photo (39 of 60 on the live store).
 const HUES = [
@@ -54,23 +28,21 @@ const cleanName = n => n
 /* illustrative stand-in pictures until real product photos are uploaded in /admin */
 const stockImage = p => /rudraksha\s+mala/i.test(p.name) ? (/108/.test(p.name) ? '/img/mala-108.webp' : '/img/mala-strands.webp') : (STOCK[p.name] || null);
 
-export function enrich(p) {
+export function enrich(p, tax = buildTaxonomy()) {
+  const name = cleanName(p.name);
+  const t = classify({ ...p, name }, tax);
   const hue = HUES.find(h => has(p, h[0]));
-  // Admin-set category; one saved under an old shop name maps to its WordPress category.
-  const own = p.category && (catBySlug.has(p.category) ? p.category : OLD_CATS[p.category]);
-  const wp = own ? withParent(own) : (p.categories || []).filter(c => catBySlug.has(c));
-  const cats = [...new Set([...wp, ...(isShiva(p) ? ['shiva'] : [])])];
-  // The most specific shop category names the product (Tumbled Stones rather than Crystals).
-  const main = cats.map(c => catBySlug.get(c)).filter(c => c && !c.hidden).sort((a, b) => (b.parent ? 1 : 0) - (a.parent ? 1 : 0))[0]
-    || (cats.includes('shiva') ? catBySlug.get('shiva') : null);
+  const main = t.main && tax.bySlug.get(t.main);
   const madeToOrder = p.metal === 'silver' || p.metal === 'gold';
   return {
     ...p,
-    name: cleanName(p.name),
-    cats,
+    name,
+    cats: t.cats,
     catSlug: main?.slug || 'all',
     catName: main?.name || 'Medhh shop',
-    intents: INTENTIONS.filter(i => has(p, ...i.words)).map(i => i.slug),
+    catParent: main?.parent ? tax.bySlug.get(main.parent) : null,
+    crystals: t.crystals, intents: t.intents, purposes: t.purposes, zodiac: t.zodiac, colls: t.colls,
+    colours: t.colours, material: t.material, size: t.size, band: t.band,
     hue: hue ? { a: hue[1], b: hue[2] } : { a: '#d8cdb9', b: '#9c8b72' },
     image: p.images?.[0] || stockImage(p),
     priced: p.price > 0 && !madeToOrder,
@@ -79,5 +51,5 @@ export function enrich(p) {
   };
 }
 
-// Photographed products first, then by category.
-export const sortFeatured = (a, b) => (b.image ? 1 : 0) - (a.image ? 1 : 0) || rank({ slug: a.catSlug }) - rank({ slug: b.catSlug });
+// Photographed products first, then in category order.
+export const sortFeatured = tax => (a, b) => (b.image ? 1 : 0) - (a.image ? 1 : 0) || tax.rank(a.catSlug) - tax.rank(b.catSlug);

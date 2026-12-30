@@ -1,0 +1,47 @@
+<%
+  // Categories, crystals and tags for one product. "Automatic" = worked out from the product name
+  // (see Shop setup); untick it to choose by hand. Needs: curProduct (the product as the shop shows it), taxMeta (hand-set values), tax.
+  const cp = curProduct, tm = taxMeta || {};
+  const box = (name, value, checked, label) => `<label class="check"><input type="checkbox" name="${name}" value="${value}"${checked ? ' checked' : ''}> ${label}</label>`;
+  const groups = [
+    ['crystals', 'Crystals & minerals', tax.crystals.map(x => [x.slug, x.name]), cp.crystals],
+    ['intents', 'Shop by intention', tax.INTENTIONS.map(x => [x.slug, x.name]), cp.intents],
+    ['purposes', 'Shop with purpose', tax.PURPOSES.map(x => [x.slug, x.name]), cp.purposes],
+    ['zodiac', 'Shop by zodiac', tax.ZODIAC.map(x => [x.slug, x.name]), cp.zodiac],
+  ];
+%>
+<div class="taxbox">
+  <h3>Where it appears in the shop</h3>
+  <fieldset class="taxg" data-taxg>
+    <legend>Categories <small>(a product can be in several)</small></legend>
+    <label class="check auto"><input type="checkbox" name="auto_cats"<%= Array.isArray(tm.cats) ? '' : ' checked' %>> Automatic <small>(now: <%= cp.cats.map(s => tax.bySlug.get(s)?.name).filter(Boolean).join(', ') || 'none' %>)</small></label>
+    <div class="taxtree">
+      <% tax.mains.forEach(m => { %>
+      <div class="taxmain"><%- box('cats', m.slug, cp.cats.includes(m.slug), `<b>${m.name}</b>`) %>
+        <% tax.subsOf(m.slug).forEach(c => { %><%- box('cats', c.slug, cp.cats.includes(c.slug), c.name) %><% }) %>
+      </div>
+      <% }) %>
+    </div>
+  </fieldset>
+  <label>Main category <small>(names the product and its breadcrumb)</small>
+    <select name="main"><option value="">Automatic (<%= cp.catName %>)</option>
+      <% tax.cats.forEach(c => { %><option value="<%= c.slug %>"<%= tm.main === c.slug ? ' selected' : '' %>><%= c.parent ? '— ' : '' %><%= c.name %></option><% }) %>
+    </select>
+  </label>
+  <% groups.forEach(([key, label, opts, now]) => { %>
+  <fieldset class="taxg" data-taxg>
+    <legend><%= label %></legend>
+    <label class="check auto"><input type="checkbox" name="auto_<%= key %>"<%= Array.isArray(tm[key]) ? '' : ' checked' %>> Automatic <small>(from the crystal and the name)</small></label>
+    <div class="taxopts"><% opts.forEach(([v, n]) => { %><%- box(key, v, now.includes(v), n) %><% }) %></div>
+  </fieldset>
+  <% }) %>
+  <fieldset class="taxg">
+    <legend>Collections</legend>
+    <p class="muted small">Automatically in: <%= cp.colls.map(s => tax.COLLECTIONS.find(c => c.slug === s)?.name).filter(Boolean).join(', ') || 'none' %>. Tick to add it to more:</p>
+    <div class="taxopts"><% tax.COLLECTIONS.forEach(c => { %><%- box('colls', c.slug, (tm.colls || []).includes(c.slug), c.name) %><% }) %></div>
+  </fieldset>
+  <div class="row">
+    <label>Material <small>(blank = automatic)</small><input name="material" maxlength="60" value="<%= tm.material || '' %>" placeholder="<%= cp.material || 'e.g. Natural crystal' %>"></label>
+    <label>Size <small>(blank = automatic)</small><input name="size" maxlength="40" value="<%= tm.size || '' %>" placeholder="<%= cp.size || 'e.g. 8 mm, 250 g' %>"></label>
+  </div>
+</div>

@@ -2,7 +2,8 @@
 // Files in public/ are served by Workers static assets before this code runs; everything else lands here.
 import { config, configure, applySettings, wa, inr } from './config.js';
 import { ensureStore, store } from './store.js';
-import { CATEGORIES, SHOP_CATEGORIES, OLD_CATS, INTENTIONS } from './catalog.js';
+import { OLD_CATS, OLD_INTENTS } from './catalog.js';
+import { buildTaxonomy } from './taxonomy.js';
 import { groupWorkshops, pickBanner, fmtDate, fmtTime, mediaUrl, SERVICES, bookingFor, videoOf, clipsOf } from './dynamic.js';
 import { handleAdmin, serveMedia } from './admin.js';
 import { MUKHI, mukhiProduct } from './shiva.js';
@@ -12,7 +13,7 @@ import { render } from './views.gen.js';
 import { sendDueReminders } from './payments.js';
 import { handleAccount, razorpayWebhook } from './members.js';
 
-const HELPERS = { config, wa, inr, markdown, excerpt, CATEGORIES, SHOP_CATEGORIES, INTENTIONS, fmtDate, fmtTime, mediaUrl, videoOf, clipsOf };
+const HELPERS = { config, wa, inr, markdown, excerpt, fmtDate, fmtTime, mediaUrl, videoOf, clipsOf };
 const bookings = settings => Object.fromEntries(SERVICES.map(s => [s.key, bookingFor(settings, s.key)]));
 const meta = (title, description, image) => ({ title, description, image });
 
@@ -28,13 +29,76 @@ let hitsReset = Date.now();
 // Old links that no longer exist.
 const REDIRECTS = { 'understanding-yoga': '/hatha-yoga/', 'home-old': '/', home: '/', 'about-us': '/about-medhhyogshala/' };
 
+/* ---------- shop: categories, Shop by Crystal / Intention / Purpose / Zodiac, collections ---------- */
+// /medhh-shop/                       everything, with ?cat= &crystal= &intent= &purpose= &zodiac= &coll= &colour= &material= &price= &size= filters
+// /medhh-shop/<facet>/<slug>/        a landing page for one category, crystal, intention, purpose, zodiac sign or collection
+const FACETS = { category: 'cat', crystal: 'crystal', intention: 'intent', purpose: 'purpose', zodiac: 'zodiac', collection: 'coll' };
+function shopPage(s, seg, url, page) {
+  const tax = s.tax, q = url.searchParams;
+  const lists = {
+    cat: tax.cats.map(c => c.slug), crystal: tax.crystals.map(x => x.slug), intent: tax.INTENTIONS.map(x => x.slug), purpose: tax.PURPOSES.map(x => x.slug),
+    zodiac: tax.ZODIAC.map(x => x.slug), coll: tax.COLLECTIONS.map(x => x.slug), colour: tax.COLOURS.map(x => x.slug), price: tax.PRICE_BANDS.map(x => x.slug),
+  };
+  const fix = (k, v) => {
+    v = String(v || '').toLowerCase();
+    if (k === 'cat') v = OLD_CATS[v] || v;
+    if (k === 'intent') v = OLD_INTENTS[v] || v;
+    return lists[k] ? (lists[k].includes(v) ? v : '') : v;
+  };
+  const initial = {};
+  for (const k of [...Object.values(FACETS), 'colour', 'price']) initial[k] = fix(k, q.get(k));
+  for (const k of ['material', 'size', 'q']) initial[k] = String(q.get(k) || '').slice(0, 80);
+  if (initial.cat === 'shiv-tattva' && seg.length === 1) return redirect('/shiva/');
+
+  let landing = null;
+  if (seg.length === 2 && FACETS[seg[1]]) return redirect(`/medhh-shop/?by=${FACETS[seg[1]]}#browse`);
+  if (seg.length === 3 && FACETS[seg[1]]) {
+    const key = FACETS[seg[1]], slug = fix(key, seg[2]);
+    if (!slug) return redirect(`/medhh-shop/?by=${key}#browse`);
+    if (slug !== seg[2]) return redirect(`/medhh-shop/${seg[1]}/${slug}/`);
+    initial[key] = slug;
+    landing = landingFor(tax, key, slug);
+  } else if (seg.length > 1) return null;
+
+  const n = s.products.length;
+  const m = landing ? meta(`${landing.title} | Medhh Shop`, landing.metaDesc)
+    : meta('Medhh Shop: Crystals, Selenite, Crystal Jewellery, Fine Gemstones & Shiv Tattva',
+      `${n} natural crystals, selenite, crystal bracelets, fine gemstones, malas, Shiv Tattva pieces and herbal bath salts. Shop by crystal, intention, purpose or zodiac.`);
+  return page('shop', { ...m, products: s.products, initial, landing, by: landing?.key || (Object.values(FACETS).includes(q.get('by')) ? q.get('by') : 'cat') });
+}
+function landingFor(tax, key, slug) {
+  const find = (list, s = slug) => list.find(x => x.slug === s);
+  if (key === 'cat') {
+    const c = tax.bySlug.get(slug), parent = c.parent && tax.bySlug.get(c.parent);
+    return { key, slug, kind: 'Category', title: c.name, lede: c.description, includes: c.includes, parent, link: c.link, linkText: c.linkText,
+      metaDesc: `${c.name} at Medhh Wellness. ${c.description}`.slice(0, 160) };
+  }
+  if (key === 'crystal') {
+    const x = tax.crystalBySlug.get(slug);
+    const names = l => l.map(s => find(l === x.intents ? tax.INTENTIONS : l === x.zodiac ? tax.ZODIAC : tax.PURPOSES, s)?.name).filter(Boolean);
+    return { key, slug, kind: 'Shop by crystal', title: x.name, lede: `${x.name} in every form we have it: tumbles, bracelets, towers, raw stones and more.`,
+      tags: [['Intentions', names(x.intents)], ['Zodiac', names(x.zodiac)]], metaDesc: `Shop ${x.name} at Medhh Wellness: every form we have it in, chosen with intention.` };
+  }
+  if (key === 'intent') { const it = find(tax.INTENTIONS); return { key, slug, kind: 'Shop by intention', title: `Crystals for ${it.name.toLowerCase()}`, lede: `Crystals, bracelets and kits traditionally associated with ${it.name.toLowerCase()}.`, metaDesc: `Crystals for ${it.name.toLowerCase()}, chosen with intention at Medhh Wellness.` }; }
+  if (key === 'purpose') { const it = find(tax.PURPOSES); return { key, slug, kind: 'Shop with purpose', title: it.name, lede: `Pieces chosen for ${it.name.toLowerCase()}.`, metaDesc: `${it.name}: crystals and gifts chosen with purpose at Medhh Wellness.` }; }
+  if (key === 'zodiac') {
+    const z = find(tax.ZODIAC);
+    const stones = tax.crystals.filter(x => x.zodiac.includes(slug)).map(x => ({ slug: x.slug, name: x.name }));
+    return { key, slug, kind: 'Shop by zodiac', title: `Crystals for ${z.name}`, lede: `${z.dates}. Crystals, bracelets, gemstones and kits traditionally associated with ${z.name}.`, stones,
+      metaDesc: `Crystals for ${z.name} (${z.dates}): ${stones.slice(0, 6).map(x => x.name).join(', ')} and more at Medhh Wellness.` };
+  }
+  const c = find(tax.COLLECTIONS);
+  return { key, slug, kind: 'Collection', title: c.name, lede: c.slug === 'best-sellers' ? 'The pieces our community comes back for.' : c.slug === 'new-arrivals' ? 'The latest pieces in the Medhh shop.' : '', link: c.link,
+    linkText: c.link ? `Visit ${c.name}` : '', metaDesc: `${c.name} at the Medhh Wellness shop.` };
+}
+
 async function route(req, env, ctx, url) {
   const path = url.pathname;
   // the moving bar at the top of every page: upcoming sessions (and the announcement from /admin)
   const g = groupWorkshops(store()?.workshops || []);
   const ticker = [...g.upcoming, ...g.comingSoon].slice(0, 8);
   const page = (view, data, status) => html(render(view, {
-    ...HELPERS, path, canonical: config.siteUrl + path.replace(/\/?$/, '/'), ticker, ...data,
+    ...HELPERS, path, canonical: config.siteUrl + path.replace(/\/?$/, '/'), ticker, tax: store()?.tax || buildTaxonomy(), ...data,
   }), status);
   // Express-style matching: case-insensitive, trailing slash optional.
   const p = decodeURIComponent(path).replace(/\/+$/, '').toLowerCase() || '/';
@@ -69,25 +133,15 @@ async function route(req, env, ctx, url) {
         'A sanctuary for holistic wellness. Meditation, pranayama, yoga, Vedic nutrition and spiritual mentoring with Monica Sharma.'),
       posts: posts.slice(0, 3), testimonials, tarot: s.tarot, program: s.program,
       tarotWorkshops: [...g.upcoming, ...g.comingSoon].filter(w => w.topic === 'tarot'),
-      featured: products.filter(p => p.image && p.priced && /bracelet/i.test(p.name)).slice(0, 2).concat(products.filter(p => p.image && p.cats.includes('bath-salts')).slice(0, 2)),
+      featured: products.filter(p => p.image && p.priced && /bracelet/i.test(p.name)).slice(0, 2).concat(products.filter(p => p.image && p.cats.includes('wellness-self-care')).slice(0, 2)),
     });
   }
   // Old WordPress category pages: /product-category/crystals/tumbles-stones/ -> the shop filtered to it.
   if (seg[0] === 'product-category') {
-    const slug = seg.slice(1).reverse().find(x => SHOP_CATEGORIES.some(c => c.slug === x));
-    return redirect(slug ? `/medhh-shop/?cat=${slug}#catalog` : '/medhh-shop/');
+    const slug = seg.slice(1).reverse().map(x => s.tax.bySlug.has(x) ? x : OLD_CATS[x]).find(Boolean);
+    return redirect(slug === 'shiv-tattva' ? '/shiva/' : slug ? `/medhh-shop/category/${slug}/` : '/medhh-shop/');
   }
-  if (p === '/medhh-shop') {
-    const asked = String(url.searchParams.get('cat') || 'all').toLowerCase();
-    if (asked === 'shiva' || asked === 'sacred') return redirect('/shiva/');
-    const cat = SHOP_CATEGORIES.some(c => c.slug === asked) ? asked : OLD_CATS[asked] || 'all';
-    return page('shop', {
-      ...meta('Medhh Shop: Natural Crystals, Bracelets, Selenite & Bath Salts',
-        `${s.products.length} natural crystals, gemstone bracelets, selenite, Rudraksha and herbal bath salts, chosen with intention.`),
-      products: s.products,
-      initial: { cat, intent: url.searchParams.get('intent') || '' },
-    });
-  }
+  if (seg[0] === 'medhh-shop') return shopPage(s, seg, url, page);
   if (p === '/shop' || p === '/shop-with-us') return redirect('/medhh-shop/');
 
   if (seg[0] === 'product' && seg.length === 2) {
@@ -126,8 +180,8 @@ async function route(req, env, ctx, url) {
   if (p === '/shiva' || p === '/rudraksha') {
     if (p === '/rudraksha') return redirect('/shiva/#mukhi');
     return page('shiva', {
-      ...meta('Shiva Collection: Rudraksha 1–16 Mukhi, Malas & Shivling | Medhh', 'Rudraksha from one to sixteen mukhi, japa malas, Shivlings and sacred pieces, chosen by hand and energised before dispatch.', '/img/logo.png'),
-      products: s.products.filter(p => p.cats.includes('shiva')), MUKHI, mukhiProduct,
+      ...meta('Shiv Tattva, the Sacred Shiva Collection: Rudraksha 1–16 Mukhi, Shivlings & Malas | Medhh', 'Rudraksha from one to sixteen mukhi, japa malas, Shivlings and sacred pieces, chosen by hand and energised before dispatch.', '/img/logo.png'),
+      products: s.products.filter(p => p.cats.includes('shiv-tattva')), MUKHI, mukhiProduct,
     });
   }
   if (p === '/dosha-quiz') {
@@ -138,7 +192,12 @@ async function route(req, env, ctx, url) {
   }
   if (p === '/robots.txt') return text(`User-agent: *\nAllow: /\nSitemap: ${config.siteUrl}/sitemap.xml\n`);
   if (p === '/sitemap.xml' || p === '/wp-sitemap.xml') {
-    const urls = ['/', '/services/', '/workshops/', '/medhh-shop/', '/shiva/', '/tarot/', '/blogs/', ...s.pages.map(p => `/${p.slug}/`), ...s.posts.map(p => `/${p.slug}/`), ...s.products.map(p => `/product/${p.slug}/`)];
+    const t = s.tax, has = (k, v) => s.products.some(p => p[k].includes(v));
+    const shopUrls = [...t.cats.filter(c => !c.hidden && has('cats', c.slug)).map(c => `/medhh-shop/category/${c.slug}/`),
+      ...t.crystals.filter(x => has('crystals', x.slug)).map(x => `/medhh-shop/crystal/${x.slug}/`),
+      ...t.INTENTIONS.map(x => `/medhh-shop/intention/${x.slug}/`), ...t.PURPOSES.map(x => `/medhh-shop/purpose/${x.slug}/`),
+      ...t.ZODIAC.map(x => `/medhh-shop/zodiac/${x.slug}/`)];
+    const urls = ['/', '/services/', '/workshops/', '/medhh-shop/', ...shopUrls, '/shiva/', '/tarot/', '/blogs/', ...s.pages.map(p => `/${p.slug}/`), ...s.posts.map(p => `/${p.slug}/`), ...s.products.map(p => `/product/${p.slug}/`)];
     return text(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${config.siteUrl}${u}</loc></url>`).join('')}</urlset>`, 'application/xml');
   }
   if (p === '/healthz') return json({ ok: true, source: s.source });

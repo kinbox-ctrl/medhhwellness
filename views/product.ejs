@@ -1,7 +1,7 @@
 <%- include('partials/head', { bodyClass: 'inner' }) %>
 <script type="application/ld+json"><%- JSON.stringify({ '@context': 'https://schema.org', '@type': 'Product', name: p.name, sku: p.sku, description: excerpt(p.short || p.description, 300), ...(p.image && { image: config.siteUrl + p.image }), brand: { '@type': 'Brand', name: 'Medhh' }, ...(p.priced && { offers: { '@type': 'Offer', price: p.price, priceCurrency: 'INR', availability: 'https://schema.org/' + (p.inStock ? 'InStock' : 'OutOfStock'), url: canonical } }) }) %></script>
 
-<nav class="crumbs wrap" aria-label="Breadcrumb"><a href="/medhh-shop/">Shop</a> <span>/</span> <a href="<%= p.catSlug === 'shiva' ? '/shiva/' : `/medhh-shop/?cat=${p.catSlug}#catalog` %>"><%= p.catName %></a> <span>/</span> <span aria-current="page"><%= p.name %></span></nav>
+<nav class="crumbs wrap" aria-label="Breadcrumb"><a href="/medhh-shop/">Shop</a> <span>/</span> <% if (p.catParent) { %><a href="/medhh-shop/category/<%= p.catParent.slug %>/"><%= p.catParent.name %></a> <span>/</span> <% } %><a href="<%= p.catSlug === 'shiv-tattva' ? '/shiva/' : p.catSlug === 'all' ? '/medhh-shop/' : `/medhh-shop/category/${p.catSlug}/` %>"><%= p.catName %></a> <span>/</span> <span aria-current="page"><%= p.name %></span></nav>
 
 <section class="pd wrap">
   <div class="pd-gallery">
@@ -26,7 +26,12 @@
     </div>
     <% if (p.madeToOrder) { %><p class="fine">Rings in <%= p.metal %> are crafted to your size. We will share the current price and timeline.</p><% } %>
     <ul class="pd-promise"><li>Natural and chosen by hand</li><li>Cleansed before dispatch</li><li>Delivered across India. <a href="/shipping-policy/">Shipping</a> and <a href="/refund-policy/">refunds</a></li></ul>
-    <% if (p.intents.length) { %><p class="pd-int">Intentions <% p.intents.forEach(k => { const it = INTENTIONS.find(i => i.slug === k) %><a class="chip" href="/medhh-shop/?intent=<%= k %>#catalog"><%= it.name %></a><% }) %></p><% } %>
+    <% [['Crystal', 'crystal', p.crystals.map(k => tax.crystalBySlug.get(k)).filter(Boolean)],
+        ['Intentions', 'intention', p.intents.map(k => tax.INTENTIONS.find(i => i.slug === k))],
+        ['Zodiac', 'zodiac', p.zodiac.map(k => tax.ZODIAC.find(i => i.slug === k))],
+        ['Also in', 'category', p.cats.filter(k => k !== p.catSlug && k !== p.catParent?.slug).map(k => tax.bySlug.get(k)).filter(c => c && !c.hidden)]].forEach(([label, facet, items]) => { if (!items.length) return; %>
+    <p class="pd-int"><%= label %> <% items.forEach(it => { %><a class="chip" href="<%= facet === 'category' && it.slug === 'shiv-tattva' ? '/shiva/' : `/medhh-shop/${facet}/${it.slug}/` %>"><%= it.name %></a><% }) %></p>
+    <% }) %>
   </div>
 </section>
 

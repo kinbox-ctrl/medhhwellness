@@ -1,0 +1,19 @@
+<% const it = item; const box = (name, v, on, label) => `<label class="check"><input type="checkbox" name="${name}" value="${v}"${on ? ' checked' : ''}> ${label}</label>`; %>
+<form method="post" action="/admin/shop/crystal">
+  <% if (it) { %><input type="hidden" name="slug" value="<%= it.slug %>"><% } else { %><input type="hidden" name="add" value="1"><% } %>
+  <div class="row">
+    <label>Name<input name="name" maxlength="60" required value="<%= it ? it.name : '' %>" placeholder="Malachite"></label>
+    <label>Name words <small>(comma separated)</small><input name="words" maxlength="200" value="<%= it ? it.words.join(', ') : '' %>" placeholder="malachite"></label>
+    <label>Colour <select name="colour"><% tax.COLOURS.forEach(c => { %><option value="<%= c.slug %>"<%= it && it.colour === c.slug ? ' selected' : '' %>><%= c.name %></option><% }) %></select></label>
+  </div>
+  <fieldset class="taxg"><legend>Intentions</legend><div class="taxopts"><% tax.INTENTIONS.forEach(o => { %><%- box('intents', o.slug, it && it.intents.includes(o.slug), o.name) %><% }) %></div></fieldset>
+  <fieldset class="taxg"><legend>Purposes</legend><div class="taxopts"><% tax.PURPOSES.forEach(o => { %><%- box('purposes', o.slug, it && it.purposes.includes(o.slug), o.name) %><% }) %></div></fieldset>
+  <fieldset class="taxg"><legend>Zodiac signs</legend><div class="taxopts"><% tax.ZODIAC.forEach(o => { %><%- box('zodiac', o.slug, it && it.zodiac.includes(o.slug), o.name) %><% }) %></div></fieldset>
+  <div class="row">
+    <label class="check"><input type="checkbox" name="fine"<%= it && it.fine ? ' checked' : '' %>> Fine / precious gemstone <small>(its jewellery goes to The Fine Gemstone Collection)</small></label>
+    <% if (it) { %><label class="check"><input type="checkbox" name="hidden"<%= it.hidden ? " checked" : "" %>> Remove from the shop’s crystal list</label><% } %>
+  </div>
+  <div class="actions"><button class="btn"><%= it ? 'Save' : 'Add crystal' %></button>
+    <% if (it) { %><a class="link" href="/medhh-shop/crystal/<%= it.slug %>/" target="_blank" rel="noopener">View ↗</a><% } %>
+    <% if (it && it.custom) { %><button class="link danger" name="delete" value="1" data-confirm-btn="Delete “<%= it.name %>”?">Delete</button><% } else if (it) { %><button class="link" name="reset" value="1">Back to the original</button><% } %></div>
+</form>

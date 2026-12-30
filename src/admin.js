@@ -3,8 +3,9 @@
 // stored hashed (PBKDF2) in D1 and replaces the secret. Forgotten it? Set a new ADMIN_PASSWORD secret in
 // Cloudflare: a stored password only counts while the secret it was changed under is unchanged.
 // for workshops & podcasts, shop products and booking links. Everything, photos included, goes to D1.
-import { CATEGORIES, METALS } from './catalog.js';
-import { ensureSchema, invalidate, SERVICES, mediaUrl, groupWorkshops } from './dynamic.js';
+import { METALS, enrich } from './catalog.js';
+import { buildTaxonomy, taxSlug } from './taxonomy.js';
+import { ensureSchema, invalidate, SERVICES, mediaUrl, groupWorkshops, toProduct } from './dynamic.js';
 import { ensureStore, store, originals } from './store.js';
 import { SITE_FIELDS, inr } from './config.js';
 import { DEFAULT_TAROT, tarotFrom, TAROT_PROGRAM, programFrom, lines, paras, pairs } from './tarot.js';
@@ -16,8 +17,25 @@ import { gcalReady, gcalAccount, redirectUri, connectUrl, googleCallback, discon
 const COOKIE = 'medhh_admin';
 const SESSION_DAYS = 7;
 const MAX_IMAGE = 1_900_000; // D1 values max out at 2 MB; admin.js shrinks phone photos well below this
-const TABS = ['overview', 'classes', 'members', 'workshops', 'products', 'testimonials', 'tarot', 'content', 'payments', 'booking', 'settings'];
+const TABS = ['overview', 'classes', 'members', 'workshops', 'products', 'shop', 'testimonials', 'tarot', 'content', 'payments', 'booking', 'settings'];
 const IMAGE_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' };
+
+/* ---------- product categories & tags from the admin form (see views/partials/admin-tax.ejs) ---------- */
+function taxFields(f, tax) {
+  const m = {};
+  const pick = (k, ok) => [...new Set(f.getAll(k).map(String).filter(ok))];
+  if (!f.get('auto_cats')) m.cats = pick('cats', v => tax.bySlug.has(v));
+  for (const [k, list] of [['crystals', tax.crystalsAll], ['intents', tax.INTENTIONS], ['purposes', tax.PURPOSES], ['zodiac', tax.ZODIAC]])
+    if (!f.get('auto_' + k)) m[k] = pick(k, v => list.some(x => x.slug === v));
+  const colls = pick('colls', v => tax.COLLECTIONS.some(c => c.slug === v));
+  if (colls.length) m.colls = colls;
+  const main = String(f.get('main') || '');
+  if (tax.bySlug.has(main)) m.main = main;
+  const material = String(f.get('material') || '').trim().slice(0, 60), size = String(f.get('size') || '').trim().slice(0, 40);
+  if (material) m.material = material;
+  if (size) m.size = size;
+  return m;
+}
 
 /* ---------- session ---------- */
 
@@ -182,7 +200,7 @@ export async function handleAdmin(req, env, ctx, url, page) {
     const o = originals();
     const data = {
       tab, msg: q.get('msg') || '', settings: Object.fromEntries(Object.entries(s.settings).filter(([k]) => k !== 'admin_pw')), mediaUrl, inr,
-      categoryList: CATEGORIES, metals: METALS, services: SERVICES.filter(s => !s.whatsappOnly),
+      tax: s.tax, metals: METALS, services: SERVICES.filter(s => !s.whatsappOnly),
       items: s.workshops, adminProducts: products, edit: null,
       payments: payments.map(r => ({ ...r, due: isDue(r), next: nextReminder(r) })), remindEvery: REMIND_EVERY_DAYS,
     };
@@ -205,6 +223,17 @@ export async function handleAdmin(req, env, ctx, url, page) {
       data.originals = o.products; data.productEdits = editMap('product');
       const slug = q.get('orig');
       data.orig = slug ? o.products.find(p => p.slug === slug) || null : null;
+      // the product as the shop files it now (for the categories & tags fields)
+      const metaOf = r => { try { return JSON.parse(r.meta || '{}'); } catch { return {}; } };
+      if (data.edit) data.edit = { ...data.edit, metaObj: metaOf(data.edit) };
+      const raw = data.orig && o.rawProducts.find(p => p.slug === data.orig.slug);
+      data.curProduct = raw ? enrich({ ...raw, ...(data.productEdits[raw.slug] || {}) }, s.tax)
+        : enrich(data.edit ? toProduct(data.edit) : { name: '', price: 0, tags: [], images: [], admin: true }, s.tax);
+    }
+    if (tab === 'shop') {
+      data.shopTax = s.tax;
+      const tally = key => { const t = {}; for (const p of s.products) for (const v of p[key]) t[v] = (t[v] || 0) + 1; return t; };
+      data.taxCounts = { cat: tally('cats'), crystal: tally('crystals') };
     }
     if (tab === 'testimonials') {
       if (!s.settings.testimonials_seeded) {
@@ -431,12 +460,13 @@ export async function handleAdmin(req, env, ctx, url, page) {
     /* products */
     if (path === '/admin/products') {
       const id = int(f, 'id');
-      const category = CATEGORIES.some(c => c.slug === str(f, 'category')) ? str(f, 'category') : 'crystals';
+      const meta = taxFields(f, store().tax);
       const row = {
         name: str(f, 'name', 160),
-        category,
+        category: meta.main || meta.cats?.[0] || '', // blank = filed automatically from the name
+        meta: Object.keys(meta).length ? JSON.stringify(meta) : '',
         price: int(f, 'price'),
-        metal: /jewellery/.test(category) && METALS[str(f, 'metal')] ? str(f, 'metal') : 'none',
+        metal: METALS[str(f, 'metal')] ? str(f, 'metal') : 'none',
         short: str(f, 'short', 600),
         description: str(f, 'description', 8000),
         in_stock: f.get('in_stock') ? 1 : 0,
@@ -493,13 +523,65 @@ export async function handleAdmin(req, env, ctx, url, page) {
       const image = await putImage(env, f.get('image'), 'p') ?? (f.get('remove_image') ? null : prev.image ?? null);
       if (prev.image && prev.image !== image) ctx.waitUntil(dropImage(env, prev.image));
       const price = int(f, 'price');
-      const category = CATEGORIES.some(c => c.slug === str(f, 'category')) ? str(f, 'category') : '';
+      const meta = taxFields(f, store().tax);
       const data = {
         name: str(f, 'name', 160) || orig.name, price, regular: price, short: str(f, 'short', 600), description: str(f, 'description', 8000),
-        inStock: !!f.get('in_stock'), hidden: !f.get('published'), ...(category && { category }), ...(image && { image }),
+        inStock: !!f.get('in_stock'), hidden: !f.get('published'), ...(Object.keys(meta).length && { meta }), ...(image && { image }),
       };
       await env.DB.prepare("insert into edits (kind, ref, data) values ('product', ?, ?) on conflict(kind, ref) do update set data = excluded.data").bind(slug, JSON.stringify(data)).run();
       return done('products', `Saved "${data.name}".`);
+    }
+
+    /* shop setup: categories and crystals (stored as changes over the defaults in taxonomy.js) */
+    if (path === '/admin/shop/category' || path === '/admin/shop/crystal') {
+      const row = await env.DB.prepare("select value from settings where key = 'taxonomy'").first();
+      let o = {}; try { o = JSON.parse(row?.value || '{}') || {}; } catch {}
+      o.cats ||= {}; o.crystals ||= {};
+      const tax = buildTaxonomy(JSON.stringify(o));
+      const save = async msg => {
+        await env.DB.prepare("insert into settings (key, value) values ('taxonomy', ?) on conflict(key) do update set value = excluded.value").bind(JSON.stringify(o)).run();
+        return done('shop', msg);
+      };
+      const name = str(f, 'name', 80);
+      if (path === '/admin/shop/category') {
+        const parentOk = (v, self) => tax.mains.some(m => m.slug === v && m.slug !== self) ? v : '';
+        if (f.get('add')) {
+          if (!name) return back('/admin?tab=shop', 'A category name is needed.');
+          const base = taxSlug(name) || 'category'; let slug = base;
+          for (let n = 2; tax.bySlug.has(slug); n++) slug = `${base}-${n}`;
+          o.cats[slug] = { custom: true, name, description: str(f, 'description', 400), parent: parentOk(str(f, 'parent', 80)), sort: 900 };
+          return save(`Added the category "${name}".`);
+        }
+        const slug = str(f, 'slug', 80), c = tax.bySlug.get(slug);
+        if (!c) return back('/admin?tab=shop', 'That category no longer exists.');
+        if (f.get('delete') && c.custom) { delete o.cats[slug]; return save(`Deleted "${c.name}".`); }
+        if (f.get('reset')) { delete o.cats[slug]; return save(`"${c.name}" is back to the original.`); }
+        if (!name) return back('/admin?tab=shop', 'A category name is needed.');
+        // a main category that has sub-categories stays a main category (two levels only)
+        const parent = tax.subsOf(slug).length ? '' : parentOk(str(f, 'parent', 80), slug);
+        o.cats[slug] = { ...(c.custom && { custom: true }), name, description: str(f, 'description', 400), includes: str(f, 'includes', 600), parent, sort: int(f, 'sort'), hidden: !!f.get('hidden') };
+        return save(`Saved "${name}".`);
+      }
+      const pick = (k, list) => f.getAll(k).map(String).filter(v => list.some(x => x.slug === v));
+      const fields = () => ({
+        name, words: str(f, 'words', 200).split(',').map(w => w.trim().toLowerCase()).filter(Boolean),
+        colour: tax.COLOURS.some(c => c.slug === str(f, 'colour', 20)) ? str(f, 'colour', 20) : 'multi',
+        intents: pick('intents', tax.INTENTIONS), purposes: pick('purposes', tax.PURPOSES), zodiac: pick('zodiac', tax.ZODIAC), fine: !!f.get('fine'),
+      });
+      if (f.get('add')) {
+        if (!name) return back('/admin?tab=shop', 'A crystal name is needed.');
+        const base = taxSlug(name) || 'crystal'; let slug = base;
+        for (let n = 2; tax.crystalsAll.some(x => x.slug === slug); n++) slug = `${base}-${n}`;
+        o.crystals[slug] = { custom: true, ...fields() };
+        return save(`Added "${name}". Products with “${fields().words[0] || name.toLowerCase()}” in their name are now linked to it.`);
+      }
+      const slug = str(f, 'slug', 80), x = tax.crystalsAll.find(c => c.slug === slug);
+      if (!x) return back('/admin?tab=shop', 'That crystal no longer exists.');
+      if (f.get('delete') && x.custom) { delete o.crystals[slug]; return save(`Deleted "${x.name}".`); }
+      if (f.get('reset')) { delete o.crystals[slug]; return save(`"${x.name}" is back to the original.`); }
+      if (!name) return back('/admin?tab=shop', 'A crystal name is needed.');
+      o.crystals[slug] = { ...(x.custom && { custom: true }), ...fields(), hidden: !!f.get('hidden') };
+      return save(`Saved "${name}".`);
     }
 
     /* testimonials */

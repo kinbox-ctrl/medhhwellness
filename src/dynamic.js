@@ -80,6 +80,8 @@ export async function ensureSchema(env) {
   // columns added after launch: ignore "duplicate column" on databases that already have them
   for (const col of ["recording text not null default ''", "clips text not null default ''", "topic text not null default ''"])
     await env.DB.prepare(`alter table workshops add column ${col}`).run().catch(() => {});
+  // product categories, crystals and tags set by hand (JSON; see taxonomy.js)
+  await env.DB.prepare("alter table products add column meta text not null default ''").run().catch(() => {});
   schemaReady = true;
 }
 
@@ -148,7 +150,8 @@ export const toProduct = r => ({
   price: r.price, regular: r.price, currency: 'INR', inStock: !!r.in_stock, type: 'simple',
   categories: [], tags: [], images: r.image ? [mediaUrl(r.image)] : [],
   short: r.short, description: r.description,
-  category: r.category, metal: r.metal, admin: true,
+  category: r.category, metal: r.metal, admin: true, created: r.created_at,
+  meta: (() => { try { return JSON.parse(r.meta || '{}'); } catch { return {}; } })(),
 });
 
 export const mediaUrl = key => !key ? '' : key.startsWith('/') ? key : `/media/${key}`;

@@ -5,6 +5,7 @@ import { first, more } from './new-testimonials.js';
 import site from '../import/site.json';
 import { dbUrl, loadFromPg } from '../pg/client.js';
 import { enrich, sortFeatured } from './catalog.js';
+import { buildTaxonomy } from './taxonomy.js';
 import { loadDynamic, toProduct, mediaUrl } from './dynamic.js';
 import { tarotFrom, programFrom } from './tarot.js';
 
@@ -26,7 +27,9 @@ const clean = ({ title, content = '', ...rest }) => ({
 });
 
 function build(raw, source) {
-  const products = raw.products.map(enrich).sort(sortFeatured);
+  const tax0 = buildTaxonomy();
+  const rawProducts = raw.products;
+  const products = rawProducts.map(p => enrich(p, tax0)).sort(sortFeatured(tax0));
   const posts = raw.posts.map(clean).sort((a, b) => b.date.localeCompare(a.date));
   const pages = raw.pages.filter(p => !HIDDEN.has(p.slug)).map(clean);
   // Testimonials page is "quote paragraph, then name paragraph" pairs: turn it into data.
@@ -38,7 +41,7 @@ function build(raw, source) {
     testimonials.push({ quote: /[.!?…😊]$/u.test(quote) ? quote : quote + '.', name, role: role.join(' ') || 'साधक', initials: name.replace(/^Dr\.?\s*/, '').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase() });
   }
   return {
-    testimonials: [...first, ...testimonials, ...more], source, pages, posts, products,
+    testimonials: [...first, ...testimonials, ...more], source, pages, posts, products, rawProducts,
     bySlug: {
       page: new Map(pages.map(p => [p.slug, p])),
       post: new Map(posts.map(p => [p.slug, p])),
@@ -85,14 +88,16 @@ export function store() {
   const pe = edit('product'), ge = edit('page'), oe = edit('post');
 
   // products: original ones with their admin edits (hidden ones dropped), plus added ones
-  const base = state.products.flatMap(p => {
+  // categories and tags follow the current shop structure (taxonomy edits in /admin)
+  const tax = buildTaxonomy(dyn.settings.taxonomy || '');
+  const base = state.rawProducts.flatMap(p => {
     const e = pe.get(p.slug);
-    if (!e) return [p];
+    if (!e) return [enrich(p, tax)];
     if (e.hidden) return [];
-    return [enrich({ ...p, ...e, images: e.image ? [mediaUrl(e.image)] : p.images, ...(e.category ? { category: e.category } : {}) })];
+    return [enrich({ ...p, ...e, images: e.image ? [mediaUrl(e.image)] : p.images, ...(e.category ? { category: e.category } : {}) }, tax)];
   });
-  const extra = dyn.products.filter(p => p.published).map(toProduct).map(enrich);
-  const products = [...extra, ...base].sort(sortFeatured);
+  const extra = dyn.products.filter(p => p.published).map(toProduct).map(p => enrich(p, tax));
+  const products = [...extra, ...base].sort(sortFeatured(tax));
 
   // pages and posts: edits applied, hidden ones dropped; new posts from /admin added
   const apply = (list, edits) => list.flatMap(x => { const e = edits.get(x.slug); return !e ? [x] : e.hidden ? [] : [{ ...x, ...e }]; });
@@ -110,7 +115,7 @@ export function store() {
 
   merged = {
     ...state,
-    products, pages, posts, testimonials,
+    products, pages, posts, testimonials, tax,
     workshops: dyn.workshops,
     settings: dyn.settings,
     tarot: tarotFrom(dyn.settings),

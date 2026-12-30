@@ -18,11 +18,11 @@ async function walk(dir) {
 // ES modules are strict, so EJS's default `with (locals)` is illegal. Instead every name a view may
 // read from its data is declared up front (missing ones are just undefined). Add new locals here.
 const LOCALS = [
-  'config', 'wa', 'inr', 'markdown', 'excerpt', 'CATEGORIES', 'INTENTIONS', 'path', 'canonical',
+  'config', 'wa', 'inr', 'markdown', 'excerpt', 'tax', 'landing', 'by', 'path', 'canonical',
   'title', 'description', 'image', 'bodyClass', 'headExtra', 'scripts', 'eager',
   'posts', 'post', 'more', 'page', 'products', 'p', 'related', 'featured', 'testimonials', 'initial',
   // services, workshops & podcast, Shiva page
-  'SHOP_CATEGORIES', 'googleOn', 'fmtDate', 'fmtTime', 'mediaUrl', 'banner', 'upcoming', 'comingSoon', 'past', 'podcasts', 'w',
+  'shopTax', 'taxCounts', 'curProduct', 'taxMeta', 'item', 'googleOn', 'fmtDate', 'fmtTime', 'mediaUrl', 'banner', 'upcoming', 'comingSoon', 'past', 'podcasts', 'w',
   'services', 'booking', 'next', 'MUKHI', 'mukhiProduct',
   // admin
   'setup', 'login', 'msg', 'tab', 'items', 'adminProducts', 'settings', 'edit', 'categoryList', 'metals', 'staticCount',

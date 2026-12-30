@@ -53,3 +53,12 @@ document.querySelectorAll('[data-auto-meet]').forEach(c => {
   c.addEventListener('change', sync); sync();
 });
 document.querySelectorAll('[data-autosubmit]').forEach(c => c.addEventListener('change', () => c.form.submit()));
+
+// Product categories & tags: "Automatic" greys out the hand-picked boxes.
+document.querySelectorAll('[data-taxg]').forEach(g => {
+  const auto = g.querySelector('input[name^="auto_"]');
+  const sync = () => g.classList.toggle('is-auto', auto.checked);
+  // ticking any box switches the group to hand-picked
+  g.querySelectorAll('.taxtree input, .taxopts input').forEach(b => b.addEventListener('change', () => { auto.checked = false; sync(); }));
+  auto.addEventListener('change', sync); sync();
+});

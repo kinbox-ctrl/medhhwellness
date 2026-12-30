@@ -1,66 +1,140 @@
 <%- include('partials/head', { bodyClass: 'shop-page' }) %>
 <%
-  const count = k => products.filter(p => p.cats.includes(k)).length;
-  const icount = k => products.filter(p => p.intents.includes(k)).length;
+  const L = locals.landing;
+  const total = (k, v) => products.filter(p => (k === 'cat' ? p.cats : k === 'crystal' ? p.crystals : k === 'intent' ? p.intents : k === 'purpose' ? p.purposes : k === 'zodiac' ? p.zodiac : p.colls).includes(v)).length;
+  const on = (k, v) => initial[k] === v;
+  const attr = (k, v) => `data-k="${k}" data-v="${v}" aria-pressed="${on(k, v)}"`;
+  const activeMain = initial.cat ? (tax.bySlug.get(initial.cat)?.parent || initial.cat) : '';
+  const materials = [...new Set(products.map(p => p.material).filter(Boolean))].sort();
+  const sizes = [...new Set(products.map(p => p.size).filter(Boolean))].sort((a, b) => parseFloat(a) - parseFloat(b));
+  const panels = [['cat', 'Category'], ['crystal', 'Crystal'], ['intent', 'Intention'], ['purpose', 'Purpose'], ['zodiac', 'Zodiac'], ['coll', 'Collection']];
+  const facetPath = { cat: 'category', crystal: 'crystal', intent: 'intention', purpose: 'purpose', zodiac: 'zodiac', coll: 'collection' };
 %>
 <script type="application/ld+json"><%- JSON.stringify({ '@context': 'https://schema.org', '@type': 'ItemList', itemListElement: products.filter(p => p.priced).map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${config.siteUrl}/product/${p.slug}/` })) }) %></script>
 
-<header class="page-hero ph-art">
+<header class="page-hero ph-art<%= L ? ' ph-landing' : '' %>">
   <img class="leafy leafy-l" src="/img/leaves-left.webp" alt="" width="810" height="570">
   <img class="leafy leafy-r" src="/img/leaves-right.webp" alt="" width="549" height="640">
   <div class="ph-in">
-  <h1>The Medhh shop</h1>
-  <p class="lede">Natural crystals, gemstone bracelets, selenite, Rudraksha and herbal bath salts. Each piece is chosen with intention, cleansed before it leaves us and delivered across India.</p>
-</div>
+  <% if (L) { %>
+    <nav class="shop-crumbs" aria-label="Breadcrumb"><a href="/medhh-shop/">Shop</a> <span>/</span> <% if (L.parent) { %><a href="/medhh-shop/category/<%= L.parent.slug %>/"><%= L.parent.name %></a><% } else { %><a href="/medhh-shop/?by=<%= L.key %>#browse"><%= L.kind %></a><% } %></nav>
+    <h1><%= L.title %></h1>
+    <% if (L.lede) { %><p class="lede"><%= L.lede %></p><% } %>
+    <% if (L.includes) { %><p class="ph-includes"><%= L.includes %></p><% } %>
+    <% if (L.stones?.length) { %><p class="ph-stones"><% L.stones.forEach(x => { %><a href="/medhh-shop/crystal/<%= x.slug %>/"><%= x.name %></a><% }) %></p><% } %>
+    <% (L.tags || []).filter(t => t[1].length).forEach(([label, names]) => { %><p class="ph-tags"><b><%= label %></b> <%= names.join(', ') %></p><% }) %>
+    <% if (L.link) { %><p><a class="btn btn-ghost" href="<%= L.link %>"><%= L.linkText || 'Visit the collection' %></a></p><% } %>
+  <% } else { %>
+    <h1>The Medhh shop</h1>
+    <p class="lede">Natural crystals and minerals, selenite, crystal jewellery, fine gemstones, malas and the Shiv Tattva collection. Each piece is chosen with intention, cleansed before it leaves us and delivered across India.</p>
+  <% } %>
+  </div>
 </header>
 
+<% if (!L) { %>
 <section class="wrap collections" aria-label="Collections">
-  <a class="coll" href="?cat=the-heirloom-edit#catalog" data-cat-jump="the-heirloom-edit">
-    <h2>The Heirloom Edit</h2>
-    <p>Rare and collector crystals, distinctive pieces chosen one at a time.</p>
-    <span><%= count('the-heirloom-edit') ? count('the-heirloom-edit') + ' pieces' : 'Coming soon' %></span>
+  <% [['fine-gemstones', 'The Fine Gemstone Collection', 'Precious gemstones and fine gemstone jewellery, made to order on request.'],
+      ['shiv-tattva', 'Shiv Tattva', 'Shivlings, Rudraksha, Nandi, Trishul and the sacred Shiva altar.'],
+      ['curated-tumble-kits', 'Curated Tumble Kits', 'Crystal sets chosen together for one intention.'],
+      ['crystal-decor', 'Crystal Décor', 'Crystal birds, animals, money trees and sculptures.']].forEach(([slug, name, blurb]) => { const n = total('cat', slug); %>
+  <a class="coll<%= slug === 'shiv-tattva' ? ' coll-shiva' : '' %>" href="<%= slug === 'shiv-tattva' ? '/shiva/' : `/medhh-shop/category/${slug}/` %>">
+    <h2><%= name %></h2>
+    <p><%= blurb %></p>
+    <span><%= slug === 'shiv-tattva' ? 'Visit the collection' : n ? `${n} piece${n === 1 ? '' : 's'}` : 'Coming soon' %></span>
   </a>
-  <a class="coll" href="?cat=crystals#catalog" data-cat-jump="crystals">
-    <h2>Crystals</h2>
-    <p>Tumbled stones, towers and points, selenite and crystal jewellery.</p>
-    <span><%= count('crystals') %> pieces</span>
-  </a>
-  <a class="coll coll-shiva" href="/shiva/">
-    <h2>The Shiva collection</h2>
-    <p>Rudraksha from one to sixteen mukhi, malas and pieces for the altar.</p>
-    <span>Visit the collection</span>
-  </a>
+  <% }) %>
 </section>
+<% } %>
 
 <section class="section wrap catalog" id="catalog">
-  <div class="intents">
-    <span class="intents-label" id="intLabel">Shop by intention</span>
-    <div class="intents-list" role="group" aria-labelledby="intLabel">
-      <% INTENTIONS.forEach(it => { %><a class="it" href="?intent=<%= it.slug %>#catalog" data-intent="<%= it.slug %>"><span class="it-l"><%= it.name %></span> <span class="it-c"><%= icount(it.slug) %></span></a><% }) %>
+  <div class="browse" id="browse">
+    <div class="by-tabs" role="tablist" aria-label="Shop by">
+      <span class="by-label">Shop by</span>
+      <% panels.forEach(([k, label]) => { %><button role="tab" id="tab-<%= k %>" aria-controls="panel-<%= k %>" aria-selected="<%= by === k %>" tabindex="<%= by === k ? 0 : -1 %>" data-by="<%= k %>"><%= label %></button><% }) %>
     </div>
-  </div>
-  <div class="cat-bar">
-    <div class="chips" role="group" aria-label="Filter by category">
-      <button class="chip<%= initial.cat === 'all' ? ' on' : '' %>" data-cat="all" aria-pressed="<%= initial.cat === 'all' %>">All <i><%= products.length %></i></button>
-      <% SHOP_CATEGORIES.forEach(c => { const n = count(c.slug); %>
-      <button class="chip<%= c.parent ? ' sub' : '' %><%= n ? '' : ' empty-cat' %><%= initial.cat === c.slug ? ' on' : '' %>" data-cat="<%= c.slug %>" data-name="<%= c.name %>" data-desc="<%= c.description %>" aria-pressed="<%= initial.cat === c.slug %>"><%= c.name %> <i><%= n || 'soon' %></i></button>
+
+    <div class="by-panel" role="tabpanel" id="panel-cat" aria-labelledby="tab-cat"<%= by === 'cat' ? '' : ' hidden' %>>
+      <div class="chips cat-mains">
+        <button class="chip<%= !initial.cat ? ' on' : '' %>" data-k="cat" data-v="" aria-pressed="<%= !initial.cat %>">All <i><%= products.length %></i></button>
+        <% tax.mains.filter(c => !c.hidden).forEach(c => { const n = total('cat', c.slug); %>
+        <button class="chip<%= n ? '' : ' empty-cat' %>" <%- attr('cat', c.slug) %> data-name="<%= c.name %>"><%= c.name %> <i data-n><%= n || 'soon' %></i></button>
+        <% }) %>
+      </div>
+      <% tax.mains.forEach(m => { const subs = tax.subsOf(m.slug).filter(c => !c.hidden); if (!subs.length) return; %>
+      <div class="chips cat-subs" data-parent="<%= m.slug %>"<%= activeMain === m.slug ? '' : ' hidden' %>>
+        <button class="chip sub<%= initial.cat === m.slug ? ' on' : '' %>" data-k="cat" data-v="<%= m.slug %>" aria-pressed="<%= initial.cat === m.slug %>">All <%= m.name %></button>
+        <% subs.forEach(c => { const n = total('cat', c.slug); %>
+        <button class="chip sub<%= n ? '' : ' empty-cat' %>" <%- attr('cat', c.slug) %> data-name="<%= c.name %>"><%= c.name %> <i data-n><%= n || 'soon' %></i></button>
+        <% }) %>
+      </div>
       <% }) %>
     </div>
-    <div class="cat-tools">
-      <label class="search"><span class="sr-only">Search products</span><input id="q" type="search" placeholder="Search the shop"></label>
-      <select id="sort" aria-label="Sort products"><option value="feat">Featured</option><option value="lo">Price: low to high</option><option value="hi">Price: high to low</option><option value="az">Name A–Z</option></select>
+
+    <div class="by-panel" role="tabpanel" id="panel-crystal" aria-labelledby="tab-crystal"<%= by === 'crystal' ? '' : ' hidden' %>>
+      <div class="chips">
+        <% tax.crystals.filter(x => total('crystal', x.slug)).forEach(x => { const sw = tax.COLOURS.find(c => c.slug === x.colour); %>
+        <button class="chip" <%- attr('crystal', x.slug) %> data-name="<%= x.name %>"><span class="dot" style="background:<%= sw?.swatch || '#ccc' %>"></span><%= x.name %> <i data-n><%= total('crystal', x.slug) %></i></button>
+        <% }) %>
+      </div>
+    </div>
+
+    <% [['intent', tax.INTENTIONS], ['purpose', tax.PURPOSES], ['coll', tax.COLLECTIONS]].forEach(([k, list]) => { %>
+    <div class="by-panel" role="tabpanel" id="panel-<%= k %>" aria-labelledby="tab-<%= k %>"<%= by === k ? '' : ' hidden' %>>
+      <div class="chips">
+        <% list.forEach(it => { const n = total(k, it.slug); %>
+        <button class="chip<%= n ? '' : ' empty-cat' %>" <%- attr(k, it.slug) %> data-name="<%= it.name %>"><%= it.name %> <i data-n><%= n || 'soon' %></i></button>
+        <% }) %>
+      </div>
+    </div>
+    <% }) %>
+
+    <div class="by-panel" role="tabpanel" id="panel-zodiac" aria-labelledby="tab-zodiac"<%= by === 'zodiac' ? '' : ' hidden' %>>
+      <div class="zodiac">
+        <% tax.ZODIAC.forEach(z => { %>
+        <button class="zod" <%- attr('zodiac', z.slug) %> data-name="<%= z.name %>"><b><%= z.name %></b><small><%= z.dates %></small><i data-n><%= total('zodiac', z.slug) %></i></button>
+        <% }) %>
+      </div>
     </div>
   </div>
-  <p class="cat-status" id="status" aria-live="polite"></p>
-  <div class="grid" id="grid" data-intent="<%= initial.intent %>">
+
+  <div class="filters" role="group" aria-label="Filter and sort">
+    <label><span>Colour</span><select data-k="colour"><option value="">Any colour</option><% tax.COLOURS.filter(c => products.some(p => p.colours.includes(c.slug))).forEach(c => { %><option value="<%= c.slug %>"<%= on('colour', c.slug) ? ' selected' : '' %>><%= c.name %></option><% }) %></select></label>
+    <label><span>Material</span><select data-k="material"><option value="">Any material</option><% materials.forEach(m => { %><option<%= on('material', m) ? ' selected' : '' %>><%= m %></option><% }) %></select></label>
+    <label><span>Price</span><select data-k="price"><option value="">Any price</option><% tax.PRICE_BANDS.forEach(b => { %><option value="<%= b.slug %>"<%= on('price', b.slug) ? ' selected' : '' %>><%= b.name %></option><% }) %></select></label>
+    <% if (sizes.length > 1) { %><label><span>Size</span><select data-k="size"><option value="">Any size</option><% sizes.forEach(z => { %><option<%= on('size', z) ? ' selected' : '' %>><%= z %></option><% }) %></select></label><% } %>
+    <label class="search"><span>Search</span><input id="q" type="search" placeholder="Crystal, gemstone, product…" value="<%= initial.q %>"></label>
+    <label><span>Sort</span><select id="sort"><option value="feat">Featured</option><option value="lo">Price: low to high</option><option value="hi">Price: high to low</option><option value="az">Name A–Z</option></select></label>
+  </div>
+
+  <div class="cat-head" id="catHead" aria-live="polite">
+    <p class="cat-status" id="status"></p>
+    <div class="pills" id="pills"></div>
+    <p class="cat-desc" id="catDesc" hidden></p>
+    <p class="forms" id="forms" hidden></p>
+  </div>
+
+  <div class="grid" id="grid">
     <% products.forEach(p => { %><%- include('partials/product-card', { p }) %><% }) %>
   </div>
   <p class="more-wrap"><button class="btn btn-ghost" id="more" hidden>Show more</button></p>
-  <p class="empty" id="empty" hidden>Nothing matches those filters. <button id="reset" class="link">Clear filters</button></p>
+  <p class="empty" id="empty" hidden>Nothing matches those filters. <button id="reset" class="link">Clear all filters</button></p>
   <div class="soon" id="catSoon" hidden>
-    <h3><span id="catSoonName"></span> are being added</h3>
+    <h3 id="catSoonTitle"></h3>
     <p>Tell us what you are looking for and we will source it for you.</p>
     <a class="btn btn-solid" id="catSoonWa" href="<%= wa() %>" target="_blank" rel="noopener">Enquire on WhatsApp</a>
+    <a class="btn btn-ghost" id="catSoonLink" href="#" hidden></a>
   </div>
 </section>
+
+<script type="application/json" id="shopData"><%- JSON.stringify({
+  cats: Object.fromEntries(tax.cats.map(c => [c.slug, { name: c.name, parent: c.parent, desc: c.description, inc: c.includes || '', link: c.link || '', linkText: c.linkText || '', enquire: !!c.enquire }])),
+  names: {
+    crystal: Object.fromEntries(tax.crystals.map(x => [x.slug, x.name])), intent: Object.fromEntries(tax.INTENTIONS.map(x => [x.slug, x.name])),
+    purpose: Object.fromEntries(tax.PURPOSES.map(x => [x.slug, x.name])), zodiac: Object.fromEntries(tax.ZODIAC.map(x => [x.slug, x.name])),
+    coll: Object.fromEntries(tax.COLLECTIONS.map(x => [x.slug, x.name])), colour: Object.fromEntries(tax.COLOURS.map(x => [x.slug, x.name])),
+    price: Object.fromEntries(tax.PRICE_BANDS.map(x => [x.slug, x.name])),
+  },
+  landing: L ? { key: L.key, slug: L.slug, path: `/medhh-shop/${facetPath[L.key]}/${L.slug}/` } : null,
+  initial, by,
+}).replace(/</g, '\\u003c') %></script>
 <%- include('partials/footer', { scripts: '<script src="/js/shop.js" defer></script>' }) %>

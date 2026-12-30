@@ -2016,3 +2016,70 @@ svg.lotus-i.mk-lotus { stroke-width: 1.2; }
 .btn-google:focus-visible { outline: 2px solid var(--leaf, #4f5b35); outline-offset: 2px; }
 .or-line { align-self: stretch; width: 100%; display: flex; align-items: center; gap: 12px; margin: 16px 0; color: var(--muted, #777); font-size: .9rem; }
 .or-line::before, .or-line::after { content: ""; flex: 1; height: 1px; background: var(--line, #ddd6c6); }
+
+/* ---------- Shop: browse by category / crystal / intention / purpose / zodiac / collection ---------- */
+.shop-page .collections { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.browse { padding-bottom: 22px; border-bottom: 1px solid var(--line); }
+.by-tabs { display: flex; align-items: baseline; gap: 4px 26px; flex-wrap: wrap; margin-bottom: 18px; }
+.by-label { font-family: var(--serif); font-size: 1.35rem; margin-right: 6px; }
+.by-tabs [role=tab] { padding: 6px 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: inherit; font-size: 1.02rem; cursor: pointer; }
+.by-tabs [role=tab]:hover { color: var(--ink); }
+.by-tabs [role=tab][aria-selected=true] { color: var(--ink); border-bottom-color: var(--leaf); }
+.by-tabs [role=tab]:focus-visible, .zod:focus-visible, .pill:focus-visible { outline: 2px solid var(--leaf); outline-offset: 3px; }
+.by-panel .chips + .chips { margin-top: 10px; }
+.cat-subs { padding: 12px 0 0 14px; border-left: 2px solid var(--sage, #c9cdb6); margin-left: 4px; }
+.chip.sub { border-style: solid; font-size: .95rem; }
+.chip.sub::before { content: none; }
+.chip.none-now:not(.on) { opacity: .45; }
+.chip .dot { width: 11px; height: 11px; border-radius: 50%; align-self: center; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+.zodiac { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.zod { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: none; text-align: left; color: var(--ink); font: inherit; cursor: pointer; }
+.zod b { font-family: var(--serif); font-weight: 500; font-size: 1.15rem; }
+.zod small { grid-column: 1 / -1; color: var(--muted); font-size: .84rem; }
+.zod i { font-style: normal; font-size: .82rem; color: var(--muted); }
+.zod:hover { border-color: var(--leaf); }
+.zod.on { background: var(--leaf); border-color: var(--leaf); color: #fff; }
+.zod.on small, .zod.on i { color: rgba(255,255,255,.8); }
+.zod.none-now:not(.on) { opacity: .5; }
+.filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 14px; padding: 18px 0 4px; }
+.filters label { display: grid; gap: 4px; font-size: .85rem; color: var(--muted); flex: 0 1 auto; }
+.filters label.search { flex: 1 1 160px; }
+.filters select { max-width: 190px; }
+.filters select, .filters input { min-height: 40px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: .95rem; }
+.cat-head { margin: 18px 0; }
+.cat-head .cat-status { margin: 0; display: inline; }
+.pills { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: 12px; vertical-align: middle; }
+.pill { display: inline-flex; gap: 5px; align-items: baseline; padding: 4px 10px; border: 1px solid var(--leaf); border-radius: 999px; background: #fff; color: var(--ink); font: inherit; font-size: .9rem; cursor: pointer; }
+.pill span { color: var(--muted); }
+.pill b { color: var(--leaf); font-weight: 600; }
+.cat-desc { max-width: 72ch; margin-top: 10px; color: var(--muted); font-size: .98rem; }
+.cat-desc b { color: var(--ink); font-weight: 500; }
+.cat-desc span { display: block; margin-top: 4px; font-size: .92rem; }
+.forms { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.forms > span { color: var(--muted); font-size: .92rem; margin-right: 4px; }
+.soon .btn + .btn { margin-left: 8px; }
+.shop-crumbs { font-size: .92rem; color: var(--muted); margin-bottom: 10px; }
+.shop-crumbs a { color: var(--leaf); }
+.ph-includes { max-width: 62ch; margin-top: 12px; color: var(--muted); font-size: .98rem; }
+.ph-stones { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 14px; }
+.ph-stones a { color: var(--leaf); }
+.ph-tags { margin-top: 8px; color: var(--muted); font-size: .95rem; }
+.ph-tags b { color: var(--ink); font-weight: 500; margin-right: 4px; }
+.ph-landing .btn { margin-top: 16px; }
+@media (max-width: 1020px) {
+  .shop-page .collections { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .zodiac { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .by-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 18px; margin-right: calc(-1 * var(--gutter)); padding-right: var(--gutter); }
+  .by-label { display: none; }
+  .by-tabs [role=tab] { white-space: nowrap; }
+  .by-panel .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; margin-right: calc(-1 * var(--gutter)); padding-right: var(--gutter); }
+  .by-panel .chip { white-space: nowrap; flex: none; }
+  .cat-subs { margin-left: 0; padding-left: 10px; }
+  .zodiac { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .zod { padding: 10px; }
+  .filters { display: grid; grid-template-columns: 1fr 1fr; }
+  .filters label.search { grid-column: 1 / -1; order: -1; }
+  .pills { display: flex; margin: 8px 0 0; }
+}
