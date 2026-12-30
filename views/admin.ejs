@@ -407,8 +407,8 @@
     <section class="card wide due">
       <h2>Two things to switch on</h2>
       <ul class="help">
-        <% if (!razorpay) { %><li><b>Online payment (Razorpay)</b> is off. Members can choose paid sessions but they wait as “awaiting payment” until you press <b>Mark paid</b> below. To switch it on, add <code>RAZORPAY_KEY_ID</code> (variable) and <code>RAZORPAY_KEY_SECRET</code> (secret) in Cloudflare → Workers &amp; Pages → medhhwellness → Settings → Variables and Secrets.</li><% } %>
-        <% if (!mailOn) { %><li><b>Email</b> is off, so Meet links and confirmations are not emailed yet (members still see their link in their account). Add <code>RESEND_API_KEY</code> (secret) and <code>REMINDER_FROM</code>, e.g. <code>Medhh Wellness &lt;hello@medhhwellness.com&gt;</code>, after verifying the domain in Resend.</li><% } %>
+        <% if (!razorpay) { %><li><b>Online payment (Razorpay)</b> is off. Members can choose paid sessions but they wait as “awaiting payment” until you press <b>Mark paid</b> below. To switch it on, add <code>RAZORPAY_KEY_ID</code>, <code>RAZORPAY_KEY_SECRET</code> and <code>RAZORPAY_WEBHOOK_SECRET</code> in Cloudflare → Workers &amp; Pages → medhhwellness → Settings → Variables and Secrets, each as type <b>Secret</b> (a plain Text variable is wiped on the next deploy). In Razorpay → Webhooks, add <code>https://medhhwellness.com/api/razorpay/webhook</code> with the events <i>payment.captured</i> and <i>order.paid</i>, using the same webhook secret.</li><% } %>
+        <% if (!mailOn) { %><li><b>Email</b> is off, so the site’s own booking confirmations and your new-booking alerts are not emailed yet<%= gcal.account ? '. Members who pay still get the Google Calendar invite with the Meet link' : '' %>, and members always see their link in their account. To switch it on, verify medhhwellness.com in <a href="https://resend.com/domains" target="_blank" rel="noopener">Resend</a>, then add <code>RESEND_API_KEY</code> and <code>REMINDER_FROM</code> (e.g. <code>Medhh Wellness &lt;hello@medhhwellness.com&gt;</code>), both as type <b>Secret</b>.</li><% } %>
       </ul>
     </section>
     <% } %>
