@@ -9,11 +9,13 @@ import { ensureStore, store, originals } from './store.js';
 import { SITE_FIELDS, inr } from './config.js';
 import { DEFAULT_TAROT, tarotFrom, TAROT_PROGRAM, programFrom, lines, paras, pairs } from './tarot.js';
 import { isDue, nextReminder, reminderText, waTo, REMIND_EVERY_DAYS } from './payments.js';
+import { ensureMembers, slotsWithSeats, confirmBooking, sendBookingMails, resetLink, FORM_FIELDS, WAIVER, ageFrom, ddmmyyyy, istDay, meetLinkFor } from './members.js';
+import { mailReady, sendMail } from './mail.js';
 
 const COOKIE = 'medhh_admin';
 const SESSION_DAYS = 7;
 const MAX_IMAGE = 1_900_000; // D1 values max out at 2 MB; admin.js shrinks phone photos well below this
-const TABS = ['overview', 'workshops', 'products', 'testimonials', 'tarot', 'content', 'payments', 'booking', 'settings'];
+const TABS = ['overview', 'classes', 'members', 'workshops', 'products', 'testimonials', 'tarot', 'content', 'payments', 'booking', 'settings'];
 const IMAGE_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' };
 
 /* ---------- session ---------- */
@@ -158,6 +160,7 @@ export async function handleAdmin(req, env, ctx, url, page) {
   }
 
   await ensureSchema(env);
+  await ensureMembers(env);
 
   if (req.method === 'GET' && path === '/admin') {
     const s = await ensureStore(env, ctx, { fresh: true });
@@ -186,6 +189,9 @@ export async function handleAdmin(req, env, ctx, url, page) {
         testimonials: s.testimonials.length, posts: s.posts.length, pages: s.pages.length,
         pending: payments.filter(r => r.status === 'pending').length, due: data.payments.filter(r => r.due).length,
         owed: payments.filter(r => r.status === 'pending').reduce((n, r) => n + r.amount, 0),
+        ...(await env.DB.prepare(`select (select count(*) from members) as members, (select count(*) from members where enrolled_at is not null) as enrolled,
+          (select count(*) from slots where starts_at > ? and published = 1) as classes,
+          (select count(*) from bookings b join slots s on s.id = b.slot_id where b.status = 'paid' and s.starts_at > ?) as booked`).bind(new Date().toISOString(), new Date().toISOString()).first()),
       };
     }
     if (tab === 'workshops') data.edit = editId ? s.workshops.find(r => r.id === editId) || null : null;
@@ -221,6 +227,33 @@ export async function handleAdmin(req, env, ctx, url, page) {
       if (q.get('new') === 'post') data.newPost = true;
     }
     if (tab === 'payments') data.edit = editId ? payments.find(r => r.id === editId) || null : null;
+    if (tab === 'classes') {
+      const all2 = await slotsWithSeats(env);
+      const cutoff = Date.now() - 6 * 3600e3;
+      const { results: bks } = await env.DB.prepare(`select b.*, m.name, m.email, m.phone from bookings b join members m on m.id = b.member_id
+        where b.status = 'paid' or (b.status = 'pending' and b.hold_until > ?) order by b.created_at asc`).bind(Date.now()).all();
+      const bySlot = {}; bks.forEach(b => (bySlot[b.slot_id] ||= []).push(b));
+      data.slots = all2.map(x => ({ ...x, bookings: bySlot[x.id] || [], meet: meetLinkFor(x, s.settings), upcoming: Date.parse(x.starts_at) > cutoff }));
+      data.edit = editId ? all2.find(x => x.id === editId) || null : null;
+      data.classSettings = { booking_email: s.settings.booking_email || '', meet_default: s.settings.meet_default || '' };
+      data.mailOn = mailReady(env); data.razorpay = !!(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
+      data.mailLog = await all('select * from mail_log order by id desc limit 12');
+      data.istDay = istDay;
+    }
+    if (tab === 'members') {
+      data.members = await all(`select m.id, m.name, m.email, m.phone, m.enrolled_at, m.status, m.created_at,
+        (select count(*) from bookings b where b.member_id = m.id and b.status = 'paid') as paid_count from members m order by m.created_at desc`);
+      const mid = +q.get('member') || 0;
+      if (mid) {
+        const m = await env.DB.prepare('select * from members where id = ?').bind(mid).first();
+        if (m) {
+          data.member = { ...m, form: JSON.parse(m.form || '{}') };
+          data.memberBookings = (await env.DB.prepare(`select b.*, s.title, s.starts_at from bookings b join slots s on s.id = b.slot_id
+            where b.member_id = ? order by s.starts_at desc`).bind(mid).all()).results;
+        }
+      }
+      Object.assign(data, { FORM_FIELDS, WAIVER, ageFrom, ddmmyyyy, mailOn: mailReady(env), link: q.get('link') || '' });
+    }
     if (tab === 'settings') { data.siteFields = SITE_FIELDS; data.pwChanged = (await storedPassword(env))?.at || ''; }
     return view(data);
   }
@@ -230,6 +263,90 @@ export async function handleAdmin(req, env, ctx, url, page) {
   const done = (tab, msg) => { invalidate(); return back(`/admin?tab=${tab}`, msg); };
 
   try {
+    /* classes (bookable sessions) and bookings */
+    if (path === '/admin/slots') {
+      const id = int(f, 'id');
+      const row = {
+        title: str(f, 'title', 160), description: str(f, 'description', 1200), starts_at: istIso(str(f, 'starts_at')),
+        minutes: Math.min(600, Math.max(5, int(f, 'minutes') || 60)), price: int(f, 'price'), capacity: Math.max(1, int(f, 'capacity') || 1),
+        meet_link: link(f, 'meet_link'), published: f.get('published') ? 1 : 0,
+      };
+      const back2 = `/admin?tab=classes${id ? '&edit=' + id : ''}`;
+      if (!row.title || !row.starts_at) return back(back2, 'A title, date and time are needed.');
+      if (row.meet_link && !/^https:\/\/(meet\.google\.com|[\w.-]*zoom\.us)\//.test(row.meet_link)) return back(back2, 'The meeting link should start with https://meet.google.com/');
+      const cols = Object.keys(row);
+      if (id) {
+        await env.DB.prepare(`update slots set ${cols.map(c => c + ' = ?').join(', ')} where id = ?`).bind(...Object.values(row), id).run();
+        return done('classes', 'Saved.');
+      }
+      const repeat = Math.min(26, Math.max(1, int(f, 'repeat') || 1));
+      const t0 = Date.parse(row.starts_at);
+      await env.DB.batch(Array.from({ length: repeat }, (_, i) => {
+        const at = new Date(t0 + i * 7 * 86_400_000 + 5.5 * 3600e3).toISOString().slice(0, 19) + '+05:30';
+        return env.DB.prepare(`insert into slots (${cols}) values (${cols.map(() => '?')})`).bind(...Object.values({ ...row, starts_at: at }));
+      }));
+      return done('classes', repeat > 1 ? `Added ${repeat} weekly sessions of "${row.title}".` : `Added "${row.title}".`);
+    }
+    if (path === '/admin/slots/delete') {
+      const id = int(f, 'id');
+      const paid = await env.DB.prepare("select count(*) as n from bookings where slot_id = ? and status = 'paid'").bind(id).first();
+      if (paid.n) {
+        await env.DB.prepare('update slots set published = 0 where id = ?').bind(id).run();
+        return done('classes', `It has ${paid.n} paid booking${paid.n > 1 ? 's' : ''}, so it was hidden instead of deleted. Contact those people about refunds.`);
+      }
+      await env.DB.batch([env.DB.prepare('delete from bookings where slot_id = ?').bind(id), env.DB.prepare('delete from slots where id = ?').bind(id)]);
+      return done('classes', 'Session deleted.');
+    }
+    if (path === '/admin/slots/mail') {
+      const id = int(f, 'id');
+      const st = await ensureStore(env, ctx, { fresh: true });
+      const { results } = await env.DB.prepare("select id from bookings where slot_id = ? and status = 'paid'").bind(id).all();
+      for (const b of results) await sendBookingMails(env, b.id, st.settings, { memberOnly: true, update: true });
+      return done('classes', results.length ? `Meet link emailed to ${results.length} ${results.length > 1 ? 'people' : 'person'}${mailReady(env) ? '' : ' (email is not set up yet, so nothing was actually sent)'}.` : 'Nobody has a paid booking yet.');
+    }
+    if (path === '/admin/bookings/status') {
+      const id = int(f, 'id'), to = str(f, 'status');
+      const st = await ensureStore(env, ctx, { fresh: true });
+      if (to === 'paid') {
+        await confirmBooking(env, id, 'manual', st.settings);
+        return done('classes', 'Marked paid. Confirmation and Meet link sent to them and to you.');
+      }
+      if (to === 'cancelled') {
+        await env.DB.prepare("update bookings set status = 'cancelled' where id = ?").bind(id).run();
+        return done(str(f, 'from') === 'members' ? 'members' : 'classes', 'Booking cancelled. Refund it in Razorpay if it was paid online.');
+      }
+    }
+    if (path === '/admin/class-settings') {
+      const email = str(f, 'booking_email', 200), meet = link(f, 'meet_default');
+      await env.DB.batch([
+        env.DB.prepare("insert into settings (key, value) values ('booking_email', ?) on conflict(key) do update set value = excluded.value").bind(email),
+        env.DB.prepare("insert into settings (key, value) values ('meet_default', ?) on conflict(key) do update set value = excluded.value").bind(meet),
+      ]);
+      return done('classes', 'Booking settings saved.');
+    }
+    if (path === '/admin/members/reset') {
+      const id = int(f, 'id');
+      const m = await env.DB.prepare('select id, name, email from members where id = ?').bind(id).first();
+      if (!m) return done('members', 'Member not found.');
+      const url2 = await resetLink(env, m.id);
+      if (f.get('email') && mailReady(env)) {
+        await sendMail(env, { to: m.email, subject: 'Set a new password for your Medhh account',
+          text: `Namaste ${m.name} 🙏\n\nUse this link to set a new password (it works for 24 hours):\n${url2}\n\nMedhh Wellness` });
+        return back(`/admin?tab=members&member=${id}`, `Password link emailed to ${m.email}.`);
+      }
+      return back(`/admin?tab=members&member=${id}&link=${encodeURIComponent(url2)}`, 'Password link made. Send it to them on WhatsApp; it works for 24 hours, once.');
+    }
+    if (path === '/admin/members/status') {
+      const id = int(f, 'id'), to = str(f, 'status') === 'blocked' ? 'blocked' : 'active';
+      await env.DB.prepare('update members set status = ? where id = ?').bind(to, id).run();
+      return back(`/admin?tab=members&member=${id}`, to === 'blocked' ? 'Account paused: they can no longer sign in.' : 'Account active again.');
+    }
+    if (path === '/admin/members/note') {
+      const id = int(f, 'id');
+      await env.DB.prepare('update members set note = ? where id = ?').bind(str(f, 'note', 2000), id).run();
+      return back(`/admin?tab=members&member=${id}`, 'Note saved.');
+    }
+
     /* workshops & podcasts */
     if (path === '/admin/workshops') {
       const id = int(f, 'id');

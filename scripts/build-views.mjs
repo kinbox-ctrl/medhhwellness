@@ -29,6 +29,10 @@ const LOCALS = [
   'orig', 'originals', 'productEdits', 'stats', 'remindEvery', 'payments', 'tarot', 'pageEdits', 'postEdits', 'pages', 'newPosts', 'siteFields',
   // tarot section, moving bar, recordings
   'tarotWorkshops', 'ticker', 'videoOf', 'clipsOf', 'pwChanged', 'recorded', 'program', 'programEdited',
+  // member accounts (/account) and admin: classes, members
+  'mode', 'razorpay', 'payTest', 'mailOn', 'FORM_FIELDS', 'FORM_INTRO', 'WAIVER', 'ageFrom', 'ddmmyyyy', 'HOLD_MIN', 'me', 'error', 'bad', 'token',
+  'month', 'prev', 'first', 'monthSlots', 'day', 'daySlots', 'soon', 'bookedIds', 'upcomingMine', 'pastMine', 'meetLinkFor', 'istDay', 'today',
+  'slot', 'bk', 'meet', 'rzKey', 'slots', 'members', 'member', 'memberBookings', 'mailLog', 'classSettings', 'link', 'istIso',
 ];
 
 const files = (await walk(root)).sort();

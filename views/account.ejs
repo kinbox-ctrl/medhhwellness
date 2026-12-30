@@ -1,0 +1,314 @@
+<%- include('partials/head') %>
+<%
+  const field = (f, form) => {
+    const [key, label, kind, required, max] = f; const v = (form || {})[key] || '';
+    return { key, label, kind, required, max, v };
+  };
+  const whenLong = iso => fmtDate(iso, { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + fmtTime(iso);
+  const price = n => n ? inr(n) : 'Free';
+%>
+<section class="ac">
+<div class="wrap ac-in">
+
+<% if (msg && msg !== 'sent-wa') { %><p class="ac-flash" role="status"><%= msg %></p><% } %>
+
+<% if (mode === 'off') { %>
+  <div class="ac-card ac-narrow"><h1 class="ac-h">My sessions</h1><p>Accounts are not available right now. Please message us on WhatsApp to book.</p></div>
+
+<% } else if (mode === 'login' || mode === 'signup') { %>
+  <div class="ac-auth">
+    <div class="ac-auth-side">
+      <p class="ac-kicker">Medhhyogshala</p>
+      <h1 class="ac-h">Your practice, <em>your calendar</em></h1>
+      <p class="lede">Create an account once, fill the registration form, then choose your live sessions with Monica and the Medhh team. Your Google Meet link arrives by email the moment you book.</p>
+      <ol class="ac-steps">
+        <li><b>Create your account</b><span>Name, email and a password.</span></li>
+        <li><b>Register</b><span>A short health form and the class waiver.</span></li>
+        <li><b>Book and pay</b><span>Pick sessions on the calendar and pay securely online.</span></li>
+      </ol>
+    </div>
+    <div class="ac-card ac-auth-card">
+      <div class="ac-switch" role="tablist">
+        <a role="tab" href="/account" aria-selected="<%= mode === 'login' %>">Sign in</a>
+        <a role="tab" href="/account?mode=signup" aria-selected="<%= mode === 'signup' %>">Create account</a>
+      </div>
+      <% if (mode === 'login') { %>
+      <form method="post" action="/account/login" class="ac-form">
+        <% if (locals.next) { %><input type="hidden" name="next" value="<%= next %>"><% } %>
+        <label>Email<input type="email" name="email" autocomplete="email" required></label>
+        <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+        <button class="btn btn-solid">Sign in</button>
+        <a class="link small" href="/account/forgot">Forgot your password?</a>
+      </form>
+      <% } else { %>
+      <form method="post" action="/account/signup" class="ac-form">
+        <label>Full name<input name="name" autocomplete="name" required maxlength="120"></label>
+        <label>Email<input type="email" name="email" autocomplete="email" required maxlength="200"></label>
+        <label>Phone <small>(WhatsApp, optional)</small><input type="tel" name="phone" autocomplete="tel" maxlength="20"></label>
+        <label>Password <small>(at least 8 characters)</small><input type="password" name="password" autocomplete="new-password" minlength="8" required></label>
+        <button class="btn btn-solid">Create account</button>
+        <p class="fine">Your details stay with Medhh and are used only for your classes.</p>
+      </form>
+      <% } %>
+    </div>
+  </div>
+
+<% } else if (mode === 'forgot') { %>
+  <div class="ac-card ac-narrow">
+    <h1 class="ac-h">Forgot your password?</h1>
+    <% if (msg === 'sent-wa') { %>
+      <p>Please message us on WhatsApp from your registered number and we will send you a link to set a new password.</p>
+      <p class="actions"><a class="btn btn-solid" href="<%= wa('Namaste Medhh 🙏 I forgot the password for my Medhh account. Please send me a reset link.') %>" target="_blank" rel="noopener">Message on WhatsApp</a></p>
+    <% } else { %>
+      <p class="muted">Enter the email you signed up with and we will send you a link to set a new password.</p>
+      <form method="post" action="/account/forgot" class="ac-form">
+        <label>Email<input type="email" name="email" autocomplete="email" required></label>
+        <button class="btn btn-solid">Send the link</button>
+      </form>
+    <% } %>
+    <a class="link small" href="/account">Back to sign in</a>
+  </div>
+
+<% } else if (mode === 'reset') { %>
+  <div class="ac-card ac-narrow">
+    <h1 class="ac-h">Set a new password</h1>
+    <% if (locals.bad) { %>
+      <p>This link has expired or was already used. Ask for a new one.</p>
+      <a class="btn btn-solid" href="/account/forgot">Get a new link</a>
+    <% } else { %>
+      <form method="post" action="/account/reset" class="ac-form">
+        <input type="hidden" name="token" value="<%= token %>">
+        <label>New password <small>(at least 8 characters)</small><input type="password" name="password" autocomplete="new-password" minlength="8" required autofocus></label>
+        <button class="btn btn-solid">Save password</button>
+      </form>
+    <% } %>
+  </div>
+
+<% } else if (mode === 'register') { const F = me.form || {}; const firstTime = !me.enrolled_at; %>
+  <form method="post" action="/account/register" class="ac-reg">
+    <header class="ac-reg-head">
+      <img src="/img/logo.png" alt="" width="64" height="64">
+      <h1 class="ac-h">Registration form</h1>
+      <p class="muted"><%= FORM_INTRO %></p>
+    </header>
+    <% if (locals.error) { %><p class="ac-flash err" role="alert"><%= error %></p><% } %>
+
+    <fieldset class="ac-sec">
+      <legend>Personal information</legend>
+      <div class="ac-grid">
+        <% FORM_FIELDS.personal.forEach(f0 => { const f = field(f0, { name: me.name, phone: me.phone, ...F }); %>
+        <label class="<%= f.kind === 'textarea' ? 'wide' : '' %>"><%= f.label %><%= f.required ? '' : '' %><% if (!f.required) { %> <small>(optional)</small><% } %>
+          <% if (f.kind === 'textarea') { %><textarea name="<%= f.key %>" rows="2" maxlength="<%= f.max %>"<%= f.required ? ' required' : '' %>><%= f.v %></textarea>
+          <% } else { %><input type="<%= f.kind %>" name="<%= f.key %>" value="<%= f.v %>" maxlength="<%= f.max %>"<%= f.required ? ' required' : '' %><%- f.kind === 'date' ? ' max="' + new Date().toISOString().slice(0, 10) + '"' : '' %><%- f.key === 'name' ? ' autocomplete="name"' : f.key === 'phone' ? ' autocomplete="tel"' : '' %>><% } %>
+        </label>
+        <% if (f.key === 'dob' && f.v) { %><p class="ac-age">Age: <b><%= ageFrom(f.v) %></b></p><% } %>
+        <% }) %>
+        <label>Email<input type="email" value="<%= me.email %>" disabled><small>The email you sign in with. Booking confirmations go here.</small></label>
+      </div>
+    </fieldset>
+
+    <fieldset class="ac-sec">
+      <legend>Health history</legend>
+      <% FORM_FIELDS.health.forEach(f0 => { const f = field(f0, F); %>
+        <% if (f.kind === 'yesno') { %>
+        <div class="ac-yn" role="radiogroup" aria-label="<%= f.label %>">
+          <span><%= f.label %></span>
+          <label><input type="radio" name="<%= f.key %>" value="Yes"<%= f.v === 'Yes' ? ' checked' : '' %> required> Yes</label>
+          <label><input type="radio" name="<%= f.key %>" value="No"<%= f.v === 'No' ? ' checked' : '' %>> No</label>
+        </div>
+        <% } else { %>
+        <label><%= f.label %> <small>(write “None” if nothing)</small><textarea name="<%= f.key %>" rows="3" maxlength="<%= f.max %>"><%= f.v %></textarea></label>
+        <% } %>
+      <% }) %>
+    </fieldset>
+
+    <fieldset class="ac-sec">
+      <legend>Emergency contact</legend>
+      <div class="ac-grid three">
+        <% FORM_FIELDS.emergency.forEach(f0 => { const f = field(f0, F); %>
+        <label><%= f.label %><input type="<%= f.kind %>" name="<%= f.key %>" value="<%= f.v %>" maxlength="<%= f.max %>" required></label>
+        <% }) %>
+      </div>
+    </fieldset>
+
+    <fieldset class="ac-sec ac-waiver">
+      <legend>Release and waiver</legend>
+      <p>I, <b class="ac-sig-name"><%= F.signature || me.name %></b> (student’s name), am participating in the yoga classes / workshops with Ms. Monica Sharma &amp; Medhhyogshala Team. I have gone through the following points of concern:</p>
+      <ul><% WAIVER.forEach(t => { %><li><%- t === WAIVER[1] ? 'Yoga and other activities are <b>not</b> substitute for medical diagnosis and/or treatment.' : '' %><%= t === WAIVER[1] ? '' : t %></li><% }) %></ul>
+      <% if (firstTime || !F.signature) { %>
+      <label class="check"><input type="checkbox" name="agree" value="1" required> I have read the release and waiver above and agree to it.</label>
+      <div class="ac-grid">
+        <label>Signature <small>(type your full name)</small><input name="signature" class="ac-sign" value="<%= F.signature || '' %>" maxlength="120" required autocomplete="name"></label>
+        <label>Date (DD/MM/YYYY)<input value="<%= ddmmyyyy(new Date().toISOString()) %>" disabled></label>
+      </div>
+      <% } else { %>
+      <p class="ac-signed">Signed by <b><%= F.signature %></b> on <%= ddmmyyyy(F.signed_at) %>.</p>
+      <% } %>
+    </fieldset>
+
+    <div class="ac-reg-foot">
+      <button class="btn btn-solid"><%= firstTime ? 'Submit and enrol' : 'Save my details' %></button>
+      <% if (!firstTime) { %><a class="link" href="/account">Back to my sessions</a><% } %>
+    </div>
+  </form>
+
+<% } else if (mode === 'dashboard') {
+  const [y, mo] = month.split('-').map(Number);
+  const startDow = (new Date(first + 'T00:00:00Z').getUTCDay() + 6) % 7;
+  const days = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+  const byDay = {}; monthSlots.forEach(s => (byDay[istDay(s.starts_at)] ||= []).push(s));
+  const monthName = new Date(Date.UTC(y, mo - 1, 1)).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const isBooked = id => bookedIds.includes(id);
+%>
+  <header class="ac-dash-head">
+    <div>
+      <p class="ac-kicker">Namaste</p>
+      <h1 class="ac-h"><%= me.name.split(' ')[0] %>’s sessions</h1>
+    </div>
+    <div class="ac-dash-links">
+      <a class="link" href="/account/register">My registration form</a>
+      <form method="post" action="/account/logout"><button class="link">Sign out</button></form>
+    </div>
+  </header>
+
+  <div class="ac-dash">
+    <section class="ac-mine" aria-labelledby="mineH">
+      <h2 id="mineH" class="ac-h2">Booked</h2>
+      <% if (!upcomingMine.length) { %>
+        <p class="muted">Nothing booked yet. Choose a session from the calendar.</p>
+      <% } %>
+      <% upcomingMine.forEach(b => { const meet = meetLinkFor(b); const startsIn = Date.parse(b.starts_at) - Date.now(); %>
+      <article class="ac-bk<%= b.status === 'pending' ? ' pending' : '' %>">
+        <div class="ac-bk-date"><b><%= fmtDate(b.starts_at, { day: 'numeric' }) %></b><span><%= fmtDate(b.starts_at, { month: 'short' }) %></span></div>
+        <div class="ac-bk-body">
+          <h3><a href="/account/booking/<%= b.id %>"><%= b.title %></a></h3>
+          <p class="muted"><%= fmtDate(b.starts_at, { weekday: 'long' }) %>, <%= fmtTime(b.starts_at) %> · <%= b.minutes %> min</p>
+          <% if (b.status === 'pending') { %>
+            <p class="ac-tag warn">Awaiting payment</p> <a class="link" href="/account/booking/<%= b.id %>">Pay <%= inr(b.amount) %></a>
+          <% } else if (meet) { %>
+            <a class="btn btn-solid ac-join" href="<%= meet %>" target="_blank" rel="noopener"><%= startsIn < 30 * 60_000 ? 'Join now on Google Meet' : 'Google Meet link' %></a>
+          <% } else { %>
+            <p class="ac-tag">Confirmed · Meet link will be emailed</p>
+          <% } %>
+        </div>
+      </article>
+      <% }) %>
+      <% if (pastMine.length) { %>
+      <details class="ac-past"><summary><%= pastMine.length %> completed session<%= pastMine.length > 1 ? 's' : '' %></summary>
+        <ul><% pastMine.forEach(b => { %><li><%= b.title %> <span class="muted">· <%= fmtDate(b.starts_at, { day: 'numeric', month: 'short', year: 'numeric' }) %></span></li><% }) %></ul>
+      </details>
+      <% } %>
+    </section>
+
+    <section class="ac-cal-wrap" aria-labelledby="calH">
+      <div class="ac-cal-head">
+        <h2 id="calH" class="ac-h2"><%= monthName %></h2>
+        <nav class="ac-cal-nav" aria-label="Month">
+          <a href="/account?m=<%= prev %>"<%= prev < today.slice(0, 7) ? ' aria-disabled=true tabindex=-1 class=off' : '' %> aria-label="Previous month">‹</a>
+          <a href="/account" class="ac-today">Today</a>
+          <a href="/account?m=<%= next %>" aria-label="Next month">›</a>
+        </nav>
+      </div>
+      <div class="ac-cal" role="grid" aria-labelledby="calH">
+        <% ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach(d => { %><span class="ac-dow" role="columnheader"><%= d %></span><% }) %>
+        <% for (let i = 0; i < startDow; i++) { %><span class="ac-day blank"></span><% } %>
+        <% for (let d = 1; d <= days; d++) { const key = `${month}-${String(d).padStart(2, '0')}`; const list = byDay[key] || []; const past = key < today; %>
+          <% if (list.length) { %>
+          <a class="ac-day has<%= key === today ? ' today' : '' %><%= key === day ? ' sel' : '' %><%= list.some(s => isBooked(s.id)) ? ' mine' : '' %>" href="/account?m=<%= month %>&d=<%= key %>#day" aria-label="<%= d %> <%= monthName %>: <%= list.length %> session<%= list.length > 1 ? 's' : '' %>">
+            <b><%= d %></b><i><% list.slice(0, 3).forEach(() => { %><s></s><% }) %></i>
+          </a>
+          <% } else { %>
+          <span class="ac-day<%= past ? ' past' : '' %><%= key === today ? ' today' : '' %>"><b><%= d %></b></span>
+          <% } %>
+        <% } %>
+      </div>
+      <p class="fine ac-legend"><span class="dot"></span> sessions you can book <span class="dot mine"></span> you are booked</p>
+    </section>
+  </div>
+
+  <section class="ac-list" id="day" aria-labelledby="listH">
+    <h2 id="listH" class="ac-h2"><%= day ? fmtDate(day + 'T12:00:00+05:30', { weekday: 'long', day: 'numeric', month: 'long' }) : 'Coming up' %></h2>
+    <% const list = day ? daySlots : soon; %>
+    <% if (!list.length) { %><p class="muted"><%= day ? 'No sessions on this day.' : 'New sessions will appear here soon.' %></p><% } %>
+    <div class="ac-slots">
+    <% list.forEach(s => { const booked = isBooked(s.id); %>
+      <article class="ac-slot">
+        <div class="ac-slot-time"><b><%= fmtTime(s.starts_at).replace(' IST', '') %></b><span><%= day ? s.minutes + ' min' : fmtDate(s.starts_at, { weekday: 'short', day: 'numeric', month: 'short' }) %></span></div>
+        <div class="ac-slot-body">
+          <h3><%= s.title %></h3>
+          <% if (s.description) { %><p class="muted"><%= s.description %></p><% } %>
+          <p class="ac-slot-meta"><span><%= price(s.price) %></span><span><%= s.left ? s.left + ' place' + (s.left > 1 ? 's' : '') + ' left' : 'Full' %></span><span>Google Meet</span></p>
+        </div>
+        <% if (booked) { %><span class="ac-tag ok">Booked</span>
+        <% } else if (s.left) { %><a class="btn btn-solid" href="/account/book/<%= s.id %>">Book</a>
+        <% } else { %><span class="ac-tag">Full</span><% } %>
+      </article>
+    <% }) %>
+    </div>
+  </section>
+
+<% } else if (mode === 'book') { %>
+  <div class="ac-card ac-narrow ac-confirm">
+    <p class="ac-kicker">Book a session</p>
+    <h1 class="ac-h"><%= slot.title %></h1>
+    <dl class="ac-dl">
+      <div><dt>When</dt><dd><%= whenLong(slot.starts_at) %></dd></div>
+      <div><dt>Length</dt><dd><%= slot.minutes %> minutes</dd></div>
+      <div><dt>Where</dt><dd>Online, Google Meet (link sent to <%= me.email %>)</dd></div>
+      <div><dt>Price</dt><dd><b><%= price(slot.price) %></b></dd></div>
+      <div><dt>Places left</dt><dd><%= slot.left %></dd></div>
+    </dl>
+    <% if (slot.description) { %><p class="muted"><%= slot.description %></p><% } %>
+    <% if (slot.left) { %>
+    <form method="post" action="/account/book/<%= slot.id %>">
+      <button class="btn btn-solid ac-wide"><%= slot.price ? 'Continue to payment' : 'Book my place' %></button>
+    </form>
+    <% if (slot.price) { %><p class="fine">Your place is held for <%= HOLD_MIN %> minutes while you pay. Payment is taken in advance to confirm the booking.</p><% } %>
+    <% } else { %><p class="ac-flash err">This session is full.</p><% } %>
+    <a class="link small" href="/account">Back to the calendar</a>
+  </div>
+
+<% } else if (mode === 'booking') { %>
+  <div class="ac-card ac-narrow ac-confirm">
+    <% if (bk.status === 'paid') { %>
+      <p class="ac-kicker ok">Booked</p>
+      <h1 class="ac-h"><%= bk.title %></h1>
+      <p class="lede"><%= whenLong(bk.starts_at) %> · <%= bk.minutes %> min</p>
+      <% if (meet) { %>
+        <a class="btn btn-solid ac-wide" href="<%= meet %>" target="_blank" rel="noopener">Open Google Meet</a>
+        <p class="ac-meet"><code><%= meet %></code></p>
+      <% } else { %>
+        <p class="ac-flash">The Google Meet link will be emailed to <b><%= me.email %></b> before the session and will also appear here.</p>
+      <% } %>
+      <dl class="ac-dl">
+        <div><dt>Paid</dt><dd><%= bk.amount ? inr(bk.amount) : 'Free session' %></dd></div>
+        <% if (bk.payment_id) { %><div><dt>Payment ID</dt><dd><code><%= bk.payment_id %></code></dd></div><% } %>
+        <div><dt>Confirmation</dt><dd>Emailed to <%= me.email %></dd></div>
+      </dl>
+      <p class="actions"><a class="btn btn-ghost" href="/account/booking/<%= bk.id %>.ics">Add to my calendar</a><a class="link" href="/account">All my sessions</a></p>
+    <% } else if (bk.status === 'pending' && bk.held) { %>
+      <p class="ac-kicker">Pay to confirm</p>
+      <h1 class="ac-h"><%= bk.title %></h1>
+      <p class="lede"><%= whenLong(bk.starts_at) %> · <%= bk.minutes %> min</p>
+      <dl class="ac-dl"><div><dt>Amount</dt><dd><b><%= inr(bk.amount) %></b></dd></div><div><dt>Seat held until</dt><dd><%= fmtTime(new Date(bk.hold_until).toISOString()) %></dd></div></dl>
+      <p class="ac-pay-msg" id="payMsg" role="alert" hidden></p>
+      <% if (razorpay) { %>
+        <button class="btn btn-solid ac-wide" id="payBtn" data-booking="<%= bk.id %>">Pay <%= inr(bk.amount) %> securely</button>
+        <p class="fine">Cards, UPI, net banking and wallets, through Razorpay.</p>
+      <% } else { %>
+        <p class="ac-flash">Online payment is being set up. To confirm your place now, message us on WhatsApp and we will share the payment details; your booking is confirmed as soon as payment is received.</p>
+        <a class="btn btn-solid ac-wide" href="<%= wa(`Namaste Medhh 🙏 I would like to pay ${inr(bk.amount)} for "${bk.title}" on ${fmtDate(bk.starts_at, { day: 'numeric', month: 'short' })} at ${fmtTime(bk.starts_at)} (booking ${bk.id}, ${me.email}).`) %>" target="_blank" rel="noopener">Pay via WhatsApp</a>
+      <% } %>
+      <% if (payTest) { %><form method="post" action="/account/booking/<%= bk.id %>/test-pay"><button class="btn btn-ghost ac-wide">Simulate payment (test only)</button></form><% } %>
+      <form method="post" action="/account/booking/<%= bk.id %>/cancel"><button class="link small">Cancel this booking</button></form>
+    <% } else { %>
+      <h1 class="ac-h"><%= bk.title %></h1>
+      <p><%= bk.status === 'cancelled' ? 'This booking was cancelled.' : 'The time to pay for this booking ran out, so the place was released.' %></p>
+      <a class="btn btn-solid" href="/account/book/<%= bk.slot_id %>">Try booking again</a>
+    <% } %>
+  </div>
+<% } %>
+
+</div>
+</section>
+<%- include('partials/footer', { scripts: mode === 'booking' && razorpay ? '<script src="https://checkout.razorpay.com/v1/checkout.js" defer></script><script src="/js/account.js" defer></script>' : '' }) %>

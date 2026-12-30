@@ -1,0 +1,487 @@
+// Member accounts at /account: sign up, fill the Medhhyogshala registration form (enrolment), then pick sessions
+// on a calendar and pay in advance. Once paid, the Google Meet link is emailed to the member and to Medhh.
+//
+// Payments: Razorpay. Switches on when these Worker settings exist:
+//   RAZORPAY_KEY_ID          (variable, e.g. rzp_live_… or rzp_test_…)
+//   RAZORPAY_KEY_SECRET      (secret)
+//   RAZORPAY_WEBHOOK_SECRET  (secret, optional but recommended: Razorpay → Webhooks → URL /api/razorpay/webhook,
+//                             events payment.captured + order.paid; catches payments whose browser tab closed early)
+// Until then members can choose sessions, but paid sessions wait for payment (Monica can mark them paid in /admin).
+// PAYMENTS_TEST=1 (only in .dev.vars, never in production) shows a "simulate payment" button for local testing.
+import { config, inr } from './config.js';
+import { fmtDate, fmtTime } from './dynamic.js';
+import { sendMail, ensureMailLog, icsFor, mailReady } from './mail.js';
+
+const COOKIE = 'medhh_member';
+const SESSION_DAYS = 30;
+export const HOLD_MIN = 20;                 // a seat is held this long while the member pays
+const RESET_HOURS = 24;
+const IST = 5.5 * 3600e3;
+
+/* ---------- schema ---------- */
+
+let ready = false;
+export async function ensureMembers(env) {
+  if (ready) return;
+  await env.DB.batch([
+    `create table if not exists members (
+      id integer primary key autoincrement,
+      email text not null unique,
+      name text not null,
+      phone text not null default '',
+      pw_salt text not null,
+      pw_hash text not null,
+      form text not null default '{}',       -- the registration form, JSON
+      enrolled_at text,                      -- when the form and waiver were first completed
+      status text not null default 'active', -- active | blocked
+      note text not null default '',         -- admin-only note
+      created_at text not null default (datetime('now'))
+    )`,
+    `create table if not exists member_tokens (token text primary key, member_id integer not null, expires integer not null)`,
+    `create table if not exists slots (
+      id integer primary key autoincrement,
+      title text not null,
+      description text not null default '',
+      starts_at text not null,               -- ISO 8601 with +05:30
+      minutes integer not null default 60,
+      price integer not null default 0,      -- rupees; 0 = free
+      capacity integer not null default 10,
+      meet_link text not null default '',
+      published integer not null default 1,
+      created_at text not null default (datetime('now'))
+    )`,
+    `create table if not exists bookings (
+      id integer primary key autoincrement,
+      slot_id integer not null,
+      member_id integer not null,
+      status text not null default 'pending', -- pending | paid | cancelled
+      amount integer not null default 0,
+      hold_until integer not null default 0,  -- ms; a pending booking holds its seat until then
+      order_id text not null default '',
+      payment_id text not null default '',
+      paid_at text,
+      created_at text not null default (datetime('now'))
+    )`,
+    `create index if not exists bookings_slot on bookings (slot_id, status)`,
+    `create index if not exists bookings_member on bookings (member_id, status)`,
+    `create index if not exists slots_start on slots (starts_at)`,
+  ].map(s => env.DB.prepare(s)));
+  await ensureMailLog(env);
+  ready = true;
+}
+
+/* ---------- crypto: passwords, signed session, tokens ---------- */
+
+const enc = new TextEncoder();
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+async function pbkdf2(password, salt) {
+  const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+  return b64(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: 100_000 }, key, 256));
+}
+async function hmacHex(secret, msg, hash = 'SHA-256') {
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash }, false, ['sign']);
+  return hex(await crypto.subtle.sign('HMAC', key, enc.encode(msg)));
+}
+async function same(a, b) {
+  const [x, y] = await Promise.all([a, b].map(v => crypto.subtle.digest('SHA-256', enc.encode(String(v)))));
+  return crypto.subtle.timingSafeEqual(x, y);
+}
+const sha = async s => hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
+const secretOf = env => 'medhh-member:' + (env.MEMBER_SECRET || env.ADMIN_PASSWORD || 'dev');
+const cookieOf = (req, name) => (req.headers.get('cookie') || '').split(/;\s*/).find(c => c.startsWith(name + '='))?.slice(name.length + 1);
+
+// cookie = id.expiry.signature; the signature includes the password salt, so a password change signs other devices out
+async function sessionCookie(env, m, secure) {
+  const exp = Date.now() + SESSION_DAYS * 86_400_000;
+  const sig = await hmacHex(secretOf(env), `${m.id}.${exp}.${m.pw_salt}`);
+  return `${COOKIE}=${m.id}.${exp}.${sig}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secure ? '; Secure' : ''}`;
+}
+const clearCookie = `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
+
+export async function currentMember(req, env) {
+  const v = cookieOf(req, COOKIE);
+  if (!v || !env.DB) return null;
+  const [id, exp, sig] = v.split('.');
+  if (!(+exp > Date.now()) || !/^\d+$/.test(id || '')) return null;
+  await ensureMembers(env);
+  const m = await env.DB.prepare('select * from members where id = ?').bind(+id).first();
+  if (!m || m.status !== 'active') return null;
+  return (await same(sig, await hmacHex(secretOf(env), `${m.id}.${exp}.${m.pw_salt}`))) ? withForm(m) : null;
+}
+const withForm = m => ({ ...m, form: (() => { try { return JSON.parse(m.form || '{}'); } catch { return {}; } })() });
+
+async function setPassword(env, id, password) {
+  const salt = crypto.randomUUID();
+  await env.DB.prepare('update members set pw_salt = ?, pw_hash = ? where id = ?').bind(salt, await pbkdf2(password, salt), id).run();
+}
+
+// One-time link to set a password (forgot password, or made by Monica in /admin). Stored hashed.
+export async function resetLink(env, memberId) {
+  await ensureMembers(env);
+  const token = hex(crypto.getRandomValues(new Uint8Array(24)));
+  await env.DB.batch([
+    env.DB.prepare('delete from member_tokens where expires < ?').bind(Date.now()),
+    env.DB.prepare('insert into member_tokens (token, member_id, expires) values (?, ?, ?)').bind(await sha(token), memberId, Date.now() + RESET_HOURS * 3600e3),
+  ]);
+  return `${config.siteUrl}/account/reset?token=${token}`;
+}
+
+/* ---------- registration form (Medhhyogshala) ---------- */
+
+export const FORM_INTRO = 'The information collected in this form will be used only for the purpose of initial interview and class recommendations. Medhhyogshala instructors and program facilitators will not be responsible for knowing or using this information collected on this registration form. The student is expected to keep the yoga instructor informed of any physical or mental health issues.';
+export const WAIVER = [
+  'Risk of injury is always involved in performing any physical activity. Medhhyogshala instructor/team would pay utmost care while guiding the student through the class/workshop. However, in case of any mishap during the class/workshop or during post-class practice, Medhhyogshala instructor/team would not be held liable for any such misfortune event. The student assumes the risks of yoga/other activity and release the teacher(s) and Medhhyogshala from any liability claims, if arises.',
+  'Yoga and other activities are not substitute for medical diagnosis and/or treatment.',
+  'I have no medical condition that I am aware of, which would prevent me from taking part in physical asana / exercises classes, workshops and I assume responsibility for any risk or injury I may sustain as a result of participation.',
+  'I am fully aware of the physical risks involved in yoga/exercises and understand it is my responsibility to consult with my doctor regarding my participation.',
+  'I have read the above release and waiver of liability and understand its contents. I understand that it is my responsibility to find my pace that suits me.',
+  'I agree to terms and conditions stated above.',
+];
+// [key, label, kind, required, max]
+export const FORM_FIELDS = {
+  personal: [
+    ['name', 'Name', 'text', true, 120], ['dob', 'Date of birth', 'date', true, 10],
+    ['address', 'Address', 'textarea', true, 400],
+    ['phone', 'Contact number', 'tel', true, 20], ['profession', 'Profession', 'text', false, 120],
+    ['nationality', 'Nationality', 'text', true, 60],
+  ],
+  health: [
+    ['conditions', 'Details of any ongoing mental or physical health complications / treatment', 'textarea', false, 1500],
+    ['release_form', 'Have you provided any “Health Care Release form”?', 'yesno', true, 3],
+    ['injuries', 'Physical or psychological (pre-existing or ongoing) issues / injuries, if any', 'textarea', false, 1500],
+    ['doctor', 'Have you consulted your doctor before enrolling for this class / workshop?', 'yesno', true, 3],
+  ],
+  emergency: [
+    ['em_name', 'Name', 'text', true, 120], ['em_relation', 'Relationship', 'text', true, 60], ['em_phone', 'Contact number', 'tel', true, 20],
+  ],
+};
+export const ageFrom = dob => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dob || '')) return '';
+  const now = new Date(Date.now() + IST), [y, m, d] = dob.split('-').map(Number);
+  return now.getUTCFullYear() - y - ((now.getUTCMonth() + 1 < m || (now.getUTCMonth() + 1 === m && now.getUTCDate() < d)) ? 1 : 0);
+};
+export const ddmmyyyy = iso => { const d = new Date(Date.parse(iso) + IST); return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`; };
+
+/* ---------- sessions (slots) and bookings ---------- */
+
+export const istDay = iso => new Date(Date.parse(iso) + IST).toISOString().slice(0, 10);
+const todayIst = () => new Date(Date.now() + IST).toISOString().slice(0, 10);
+
+// seats taken = paid + pending ones still inside their hold
+export async function slotsWithSeats(env, where = '', ...binds) {
+  const { results } = await env.DB.prepare(`select s.*,
+      (select count(*) from bookings b where b.slot_id = s.id and (b.status = 'paid' or (b.status = 'pending' and b.hold_until > ?))) as taken
+    from slots s ${where} order by s.starts_at asc`).bind(Date.now(), ...binds).all();
+  return results.map(s => ({ ...s, left: Math.max(0, s.capacity - s.taken) }));
+}
+
+export const meetLinkFor = (slot, settings) => slot.meet_link || settings?.meet_default || '';
+
+// Mark a booking paid (idempotent) and send the Meet link to the member and to Medhh.
+export async function confirmBooking(env, bookingId, paymentId = '', settings = {}) {
+  await ensureMembers(env);
+  const r = await env.DB.prepare("update bookings set status = 'paid', payment_id = ?, paid_at = datetime('now') where id = ? and status != 'paid'")
+    .bind(paymentId, bookingId).run();
+  if (!r.meta.changes) return false;
+  await sendBookingMails(env, bookingId, settings);
+  return true;
+}
+
+export async function sendBookingMails(env, bookingId, settings = {}, { memberOnly = false, update = false } = {}) {
+  const b = await env.DB.prepare(`select b.*, s.title, s.description, s.starts_at, s.minutes, s.meet_link, m.name, m.email, m.phone
+    from bookings b join slots s on s.id = b.slot_id join members m on m.id = b.member_id where b.id = ?`).bind(bookingId).first();
+  if (!b) return;
+  const meet = meetLinkFor(b, settings);
+  const when = `${fmtDate(b.starts_at, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}, ${fmtTime(b.starts_at)} (${b.minutes} min)`;
+  const ics = icsFor({ uid: `booking-${b.id}`, title: `${b.title} · Medhh Wellness`, startsAt: b.starts_at, minutes: b.minutes,
+    description: `Join on Google Meet: ${meet || 'link to follow'}\n\nYour sessions: ${config.siteUrl}/account`, location: meet });
+  const memberText = [
+    `Namaste ${b.name} 🙏`, '',
+    update ? `Here is the Google Meet link for your session "${b.title}".` : `Your place in "${b.title}" is booked${b.amount ? ` and your payment of ${inr(b.amount)} is received` : ''}.`, '',
+    `When: ${when}`,
+    meet ? `Google Meet: ${meet}` : 'Google Meet: the link will be emailed to you before the session.', '',
+    'Please join a few minutes early, in a quiet space, with water nearby.',
+    `You can see all your sessions here: ${config.siteUrl}/account`, '',
+    'With warmth,', 'Medhh Wellness', config.phone,
+  ].join('\n');
+  await sendMail(env, {
+    to: b.email, subject: `${update ? 'Meet link' : 'Booked'}: ${b.title}, ${fmtDate(b.starts_at, { day: 'numeric', month: 'short' })} ${fmtTime(b.starts_at)}`,
+    text: memberText, attachments: [{ filename: 'medhh-session.ics', content: ics, type: 'text/calendar' }],
+  });
+  if (memberOnly) return;
+  const adminTo = (settings.booking_email || '').trim() || config.email;
+  await sendMail(env, {
+    to: adminTo, replyTo: b.email,
+    subject: `New booking: ${b.name} for ${b.title}, ${fmtDate(b.starts_at, { day: 'numeric', month: 'short' })} ${fmtTime(b.starts_at)}`,
+    text: [
+      `${b.name} booked "${b.title}".`, '',
+      `When: ${when}`, `Amount: ${b.amount ? inr(b.amount) : 'free'}${b.payment_id ? ` (payment ${b.payment_id})` : ''}`,
+      `Email: ${b.email}`, `Phone: ${b.phone || '-'}`, '',
+      meet ? `Google Meet: ${meet}` : 'No Google Meet link is set for this session yet. Add one in /admin → Classes & bookings, then press "Email the link".',
+      '', `Registration form and all bookings: ${config.siteUrl}/admin?tab=members`,
+    ].join('\n'),
+    attachments: [{ filename: 'medhh-session.ics', content: ics, type: 'text/calendar' }],
+  });
+}
+
+/* ---------- Razorpay ---------- */
+
+export const razorpayReady = env => !!(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
+
+async function razorpayOrder(env, booking) {
+  const res = await fetch('https://api.razorpay.com/v1/orders', {
+    method: 'POST',
+    headers: { Authorization: 'Basic ' + btoa(`${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ amount: booking.amount * 100, currency: 'INR', receipt: `booking-${booking.id}`, notes: { booking_id: String(booking.id) } }),
+  });
+  if (!res.ok) throw new Error(`Razorpay order failed: ${res.status} ${(await res.text()).slice(0, 200)}`);
+  return (await res.json()).id;
+}
+
+// POST /api/razorpay/webhook
+export async function razorpayWebhook(req, env, settings) {
+  if (!env.RAZORPAY_WEBHOOK_SECRET || !env.DB) return new Response('not configured', { status: 404 });
+  const body = await req.text();
+  const ok = await same(req.headers.get('x-razorpay-signature') || '', await hmacHex(env.RAZORPAY_WEBHOOK_SECRET, body));
+  if (!ok) return new Response('bad signature', { status: 400 });
+  const ev = JSON.parse(body);
+  const pay = ev.payload?.payment?.entity, orderId = pay?.order_id || ev.payload?.order?.entity?.id;
+  if (['payment.captured', 'order.paid'].includes(ev.event) && orderId) {
+    await ensureMembers(env);
+    const b = await env.DB.prepare('select id from bookings where order_id = ?').bind(orderId).first();
+    if (b) await confirmBooking(env, b.id, pay?.id || '', settings);
+  }
+  return new Response('ok');
+}
+
+/* ---------- /account router ---------- */
+
+const fails = new Map();
+let failsReset = Date.now();
+const str = (f, k, max = 400) => String(f.get(k) ?? '').trim().slice(0, max);
+const emailOk = e => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+const go = (to, msg, cookie) => new Response(null, { status: 303, headers: {
+  Location: msg ? `${to}${to.includes('?') ? '&' : '?'}msg=${encodeURIComponent(msg)}` : to, 'Cache-Control': 'no-store', ...(cookie && { 'Set-Cookie': cookie }) } });
+
+export async function handleAccount(req, env, ctx, url, page, settings) {
+  const path = url.pathname.replace(/\/+$/, '') || '/account';
+  const secure = url.protocol === 'https:';
+  const q = url.searchParams;
+  const view = (data, status = 200) => {
+    const res = page('account', { title: 'My sessions | Medhh Wellness', description: '', bodyClass: 'inner acct no-ticker', msg: q.get('msg') || '',
+      razorpay: razorpayReady(env), payTest: env.PAYMENTS_TEST === '1', mailOn: mailReady(env), FORM_FIELDS, FORM_INTRO, WAIVER, ageFrom, ddmmyyyy, inr, HOLD_MIN, ...data }, status);
+    res.headers.set('Cache-Control', 'no-store'); res.headers.set('X-Robots-Tag', 'noindex');
+    return res;
+  };
+  const json = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
+
+  if (!env.DB) return view({ mode: 'off' }, 503);
+  await ensureMembers(env);
+
+  if (req.method === 'POST') {
+    const origin = req.headers.get('origin');
+    if (origin && origin !== url.origin) return new Response('Forbidden', { status: 403 });
+  }
+  const ip = req.headers.get('cf-connecting-ip') || 'local';
+  const limited = () => {
+    if (Date.now() - failsReset > 15 * 60_000) { fails.clear(); failsReset = Date.now(); }
+    return (fails.get(ip) || 0) >= 10;
+  };
+  const failed = () => fails.set(ip, (fails.get(ip) || 0) + 1);
+
+  /* --- signed-out pages --- */
+  if (req.method === 'POST' && path === '/account/signup') {
+    if (limited()) return go('/account?mode=signup', 'Too many attempts. Please try again in 15 minutes.');
+    const f = await req.formData();
+    const name = str(f, 'name', 120), email = str(f, 'email', 200).toLowerCase(), phone = str(f, 'phone', 20), pw = String(f.get('password') || '');
+    if (!name || !emailOk(email)) return go('/account?mode=signup', 'Please enter your name and a valid email.');
+    if (pw.length < 8) return go('/account?mode=signup', 'Please choose a password of at least 8 characters.');
+    if (await env.DB.prepare('select 1 from members where email = ?').bind(email).first()) { failed(); return go('/account', 'An account with this email already exists. Please sign in.'); }
+    const salt = crypto.randomUUID();
+    const r = await env.DB.prepare('insert into members (email, name, phone, pw_salt, pw_hash) values (?, ?, ?, ?, ?)')
+      .bind(email, name, phone.replace(/[^\d+ ]/g, ''), salt, await pbkdf2(pw, salt)).run();
+    const m = { id: r.meta.last_row_id, pw_salt: salt };
+    return go('/account/register', null, await sessionCookie(env, m, secure));
+  }
+  if (req.method === 'POST' && path === '/account/login') {
+    if (limited()) return go('/account', 'Too many attempts. Please try again in 15 minutes.');
+    const f = await req.formData();
+    const m = await env.DB.prepare('select * from members where email = ?').bind(str(f, 'email', 200).toLowerCase()).first();
+    const ok = m && await same(await pbkdf2(String(f.get('password') || ''), m.pw_salt), m.pw_hash);
+    if (!ok) { failed(); return go('/account', 'That email and password do not match.'); }
+    if (m.status !== 'active') return go('/account', 'This account is paused. Please message us on WhatsApp.');
+    fails.delete(ip);
+    const next = str(f, 'next', 200);
+    return go(next.startsWith('/account') ? next : '/account', null, await sessionCookie(env, m, secure));
+  }
+  if (req.method === 'POST' && path === '/account/logout') return go('/account', 'Signed out.', clearCookie);
+  if (path === '/account/forgot') {
+    if (req.method === 'GET') return view({ mode: 'forgot' });
+    if (limited()) return go('/account/forgot', 'Too many attempts. Please try again in 15 minutes.');
+    failed(); // counts toward the limit so the form can't be used to spam
+    const f = await req.formData();
+    const m = await env.DB.prepare('select id, name, email from members where email = ?').bind(str(f, 'email', 200).toLowerCase()).first();
+    if (m && mailReady(env)) {
+      const link = await resetLink(env, m.id);
+      await sendMail(env, { to: m.email, subject: 'Set a new password for your Medhh account',
+        text: `Namaste ${m.name} 🙏\n\nUse this link to set a new password (it works for ${RESET_HOURS} hours):\n${link}\n\nIf you did not ask for this, you can ignore this email.\n\nMedhh Wellness` });
+    }
+    return go('/account/forgot', mailReady(env) ? 'If that email has an account, a link to set a new password is on its way.' : 'sent-wa');
+  }
+  if (path === '/account/reset') {
+    const token = (req.method === 'GET' ? q.get('token') : (await req.clone().formData()).get('token')) || '';
+    const row = token && await env.DB.prepare('select * from member_tokens where token = ? and expires > ?').bind(await sha(String(token)), Date.now()).first();
+    if (!row) return view({ mode: 'reset', bad: true });
+    if (req.method === 'GET') return view({ mode: 'reset', token });
+    const f = await req.formData();
+    const pw = String(f.get('password') || '');
+    if (pw.length < 8) return go(`/account/reset?token=${encodeURIComponent(token)}`, 'Please choose a password of at least 8 characters.');
+    await setPassword(env, row.member_id, pw);
+    await env.DB.prepare('delete from member_tokens where member_id = ?').bind(row.member_id).run();
+    const m = await env.DB.prepare('select * from members where id = ?').bind(row.member_id).first();
+    return go('/account', 'Your new password is set. Welcome back.', await sessionCookie(env, m, secure));
+  }
+
+  const me = await currentMember(req, env);
+  if (!me) {
+    if (req.method !== 'GET') return path.includes('/order') || path.includes('/verify') ? json({ error: 'Please sign in again.' }, 401) : go('/account', 'Please sign in.');
+    return view({ mode: q.get('mode') === 'signup' ? 'signup' : 'login', next: path === '/account' ? '' : path + url.search });
+  }
+
+  /* --- registration form (enrolment) --- */
+  if (path === '/account/register') {
+    if (req.method === 'GET') return view({ mode: 'register', me });
+    const f = await req.formData();
+    const form = {}, missing = [];
+    for (const [key, label, kind, required, max] of Object.values(FORM_FIELDS).flat()) {
+      let v = str(f, key, max);
+      if (kind === 'yesno') v = ['Yes', 'No'].includes(v) ? v : '';
+      if (kind === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(v)) v = '';
+      if (required && !v) missing.push(label);
+      form[key] = v;
+    }
+    const firstTime = !me.enrolled_at;
+    if (firstTime || f.get('agree')) {
+      if (!f.get('agree')) missing.push('agreement to the release and waiver');
+      const sig = str(f, 'signature', 120);
+      if (!sig) missing.push('signature (type your full name)');
+      form.signature = sig; form.signed_at = new Date().toISOString(); form.signed_ip = ip;
+    } else Object.assign(form, { signature: me.form.signature, signed_at: me.form.signed_at, signed_ip: me.form.signed_ip });
+    if (missing.length) return view({ mode: 'register', me: { ...me, form: { ...me.form, ...form } }, error: 'Please fill in: ' + missing.join(', ') + '.' }, 400);
+    await env.DB.prepare(`update members set form = ?, name = ?, phone = ?${firstTime ? ", enrolled_at = datetime('now')" : ''} where id = ?`)
+      .bind(JSON.stringify(form), form.name, form.phone, me.id).run();
+    if (firstTime) {
+      ctx.waitUntil(sendMail(env, { to: (settings.booking_email || '').trim() || config.email, replyTo: me.email,
+        subject: `New enrolment: ${form.name}`,
+        text: `${form.name} (${me.email}, ${form.phone}) completed the registration form and waiver.\n\nSee it in ${config.siteUrl}/admin?tab=members` }));
+      return go('/account', `Welcome, ${form.name.split(' ')[0]}! You are enrolled. Choose your first session below.`);
+    }
+    return go('/account', 'Your details are saved.');
+  }
+  if (!me.enrolled_at) return req.method === 'GET' ? go('/account/register') : go('/account/register', 'Please complete the registration form first.');
+
+  /* --- dashboard with calendar --- */
+  if (path === '/account' && req.method === 'GET') {
+    const today = todayIst();
+    const month = /^\d{4}-\d{2}$/.test(q.get('m') || '') ? q.get('m') : today.slice(0, 7);
+    const [y, mo] = month.split('-').map(Number);
+    const first = `${month}-01`, next = new Date(Date.UTC(y, mo, 1)).toISOString().slice(0, 7);
+    // a little either side of the month, in IST
+    const from = new Date(Date.UTC(y, mo - 1, 1) - IST - 86_400_000).toISOString(), to = new Date(Date.UTC(y, mo, 1) - IST + 86_400_000).toISOString();
+    const nowIso = new Date().toISOString();
+    const monthSlots = (await slotsWithSeats(env, 'where s.published = 1 and s.starts_at >= ? and s.starts_at < ?', from, to))
+      .filter(s => istDay(s.starts_at).startsWith(month) && Date.parse(s.starts_at) > Date.now());
+    const { results: mine } = await env.DB.prepare(`select b.*, s.title, s.starts_at, s.minutes, s.meet_link, s.description from bookings b join slots s on s.id = b.slot_id
+      where b.member_id = ? and b.status != 'cancelled' order by s.starts_at asc`).bind(me.id).all();
+    const live = mine.filter(b => b.status === 'paid' || b.hold_until > Date.now());
+    const upcomingMine = live.filter(b => Date.parse(b.starts_at) + b.minutes * 60_000 > Date.now());
+    const pastMine = mine.filter(b => b.status === 'paid' && Date.parse(b.starts_at) + b.minutes * 60_000 <= Date.now()).reverse();
+    const soon = (await slotsWithSeats(env, 'where s.published = 1 and s.starts_at > ?', nowIso)).slice(0, 6);
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(q.get('d') || '') ? q.get('d') : '';
+    const bookedIds = new Set(live.map(b => b.slot_id));
+    return view({
+      mode: 'dashboard', me, today, month, prev: new Date(Date.UTC(y, mo - 2, 1)).toISOString().slice(0, 7), next, first,
+      monthSlots, day, daySlots: day ? monthSlots.filter(s => istDay(s.starts_at) === day) : [], soon, bookedIds: [...bookedIds],
+      upcomingMine, pastMine, meetLinkFor: s => meetLinkFor(s, settings), istDay, fmtDate, fmtTime,
+    });
+  }
+
+  /* --- book a session --- */
+  let m;
+  if ((m = path.match(/^\/account\/book\/(\d+)$/))) {
+    const [slot] = await slotsWithSeats(env, 'where s.id = ? and s.published = 1', +m[1]);
+    if (!slot || Date.parse(slot.starts_at) <= Date.now()) return go('/account', 'That session is no longer open for booking.');
+    const existing = await env.DB.prepare("select id from bookings where slot_id = ? and member_id = ? and (status = 'paid' or (status = 'pending' and hold_until > ?))")
+      .bind(slot.id, me.id, Date.now()).first();
+    if (existing) return go(`/account/booking/${existing.id}`);
+    if (req.method === 'GET') return view({ mode: 'book', me, slot, fmtDate, fmtTime });
+    if (slot.left < 1) return go(`/account/book/${slot.id}`, 'Sorry, this session just filled up.');
+    const r = await env.DB.prepare('insert into bookings (slot_id, member_id, amount, hold_until) values (?, ?, ?, ?)')
+      .bind(slot.id, me.id, slot.price, Date.now() + HOLD_MIN * 60_000).run();
+    const id = r.meta.last_row_id;
+    if (!slot.price) {
+      await confirmBooking(env, id, '', settings);
+      return go(`/account/booking/${id}`, 'You are booked. The Google Meet link is below and on its way to your email.');
+    }
+    return go(`/account/booking/${id}`);
+  }
+
+  if ((m = path.match(/^\/account\/booking\/(\d+)(?:\/(order|verify|cancel|test-pay)|\.ics)?$/))) {
+    const b = await env.DB.prepare(`select b.*, s.title, s.description, s.starts_at, s.minutes, s.meet_link, s.capacity from bookings b
+      join slots s on s.id = b.slot_id where b.id = ? and b.member_id = ?`).bind(+m[1], me.id).first();
+    if (!b) return go('/account', 'Booking not found.');
+    const action = m[2];
+    if (path.endsWith('.ics')) {
+      if (b.status !== 'paid') return go(`/account/booking/${b.id}`);
+      return new Response(icsFor({ uid: `booking-${b.id}`, title: `${b.title} · Medhh Wellness`, startsAt: b.starts_at, minutes: b.minutes,
+        description: `Join on Google Meet: ${meetLinkFor(b, settings) || 'link to follow'}`, location: meetLinkFor(b, settings) }),
+        { headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': 'attachment; filename="medhh-session.ics"' } });
+    }
+    if (!action && req.method === 'GET') {
+      return view({ mode: 'booking', me, bk: { ...b, held: b.status === 'pending' && b.hold_until > Date.now() }, meet: meetLinkFor(b, settings), fmtDate, fmtTime,
+        rzKey: env.RAZORPAY_KEY_ID || '' });
+    }
+    if (req.method !== 'POST') return null;
+    if (action === 'cancel') {
+      if (b.status !== 'pending') return go(`/account/booking/${b.id}`, 'Paid bookings can’t be cancelled here. Please message us on WhatsApp.');
+      await env.DB.prepare("update bookings set status = 'cancelled' where id = ? and status = 'pending'").bind(b.id).run();
+      return go('/account', 'Booking cancelled.');
+    }
+    if (b.status === 'paid') return action === 'test-pay' ? go(`/account/booking/${b.id}`) : json({ paid: true });
+    if (b.status !== 'pending') return action === 'test-pay' ? go('/account', 'This booking was cancelled.') : json({ error: 'This booking was cancelled.' }, 409);
+    // the hold ran out: take the seat again if there still is one
+    if (b.hold_until <= Date.now()) {
+      const [slot] = await slotsWithSeats(env, 'where s.id = ?', b.slot_id);
+      if (!slot || slot.left < 1 || Date.parse(slot.starts_at) <= Date.now()) {
+        await env.DB.prepare("update bookings set status = 'cancelled' where id = ?").bind(b.id).run();
+        return action === 'test-pay' ? go('/account', 'Sorry, that session filled up.') : json({ error: 'Sorry, that session filled up while the payment was open.' }, 409);
+      }
+    }
+    await env.DB.prepare('update bookings set hold_until = ? where id = ?').bind(Date.now() + HOLD_MIN * 60_000, b.id).run();
+    if (action === 'test-pay') {
+      if (env.PAYMENTS_TEST !== '1') return go(`/account/booking/${b.id}`);
+      await confirmBooking(env, b.id, 'test_' + Date.now(), settings);
+      return go(`/account/booking/${b.id}`, 'Test payment done. You are booked.');
+    }
+    if (!razorpayReady(env)) return json({ error: 'Online payment is not switched on yet.' }, 503);
+    if (action === 'order') {
+      try {
+        const orderId = await razorpayOrder(env, b);
+        await env.DB.prepare('update bookings set order_id = ? where id = ?').bind(orderId, b.id).run();
+        return json({ key: env.RAZORPAY_KEY_ID, order_id: orderId, amount: b.amount * 100, currency: 'INR', name: 'Medhh Wellness',
+          description: `${b.title}, ${fmtDate(b.starts_at, { day: 'numeric', month: 'short' })} ${fmtTime(b.starts_at)}`,
+          prefill: { name: me.name, email: me.email, contact: me.phone } });
+      } catch (e) { console.error(e); return json({ error: 'Could not start the payment. Please try again in a minute.' }, 502); }
+    }
+    if (action === 'verify') {
+      const body = await req.json().catch(() => ({}));
+      const { razorpay_order_id: oid, razorpay_payment_id: pid, razorpay_signature: sig } = body;
+      if (!oid || !pid || !sig || oid !== b.order_id) return json({ error: 'Payment details did not match.' }, 400);
+      if (!(await same(sig, await hmacHex(env.RAZORPAY_KEY_SECRET, `${oid}|${pid}`)))) return json({ error: 'Payment could not be verified.' }, 400);
+      await confirmBooking(env, b.id, pid, settings);
+      return json({ paid: true });
+    }
+  }
+  return null;
+}

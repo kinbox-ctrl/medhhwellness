@@ -42,6 +42,7 @@
   </nav>
   <div class="nav-end">
     <button class="nav-icon" id="ambBtn" aria-pressed="false" aria-label="Play Om chanting" title="Om chanting"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button>
+    <a class="nav-icon" href="/account/" aria-label="My sessions: sign in or book" title="My sessions"<%- path.startsWith('/account') ? ' aria-current="page"' : '' %>><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 20c1.2-3.6 4-5.4 7.5-5.4s6.3 1.8 7.5 5.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></a>
     <a class="nav-icon" href="/medhh-shop/#catalog" aria-label="Search the shop"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></a>
     <button class="nav-icon" id="cartBtn" aria-label="Open cart"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" d="M5 7h14l-1.2 12.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8L5 7zm4 0V5.5a3 3 0 0 1 6 0V7"/></svg><i id="cartCount" hidden>0</i></button>
     <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false" aria-controls="navLinks"><span></span><span></span></button>

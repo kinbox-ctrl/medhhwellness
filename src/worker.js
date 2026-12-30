@@ -10,6 +10,7 @@ import { markdown, excerpt } from './markdown.js';
 import { chatEnabled, cleanHistory, streamChat } from './chat.js';
 import { render } from './views.gen.js';
 import { sendDueReminders } from './payments.js';
+import { handleAccount, razorpayWebhook } from './members.js';
 
 const HELPERS = { config, wa, inr, markdown, excerpt, CATEGORIES, GROUPS, INTENTIONS, fmtDate, fmtTime, mediaUrl, videoOf, clipsOf };
 const bookings = settings => Object.fromEntries(SERVICES.map(s => [s.key, bookingFor(settings, s.key)]));
@@ -41,6 +42,8 @@ async function route(req, env, ctx, url) {
   const method = req.method === 'HEAD' ? 'GET' : req.method;
 
   if (seg[0] === 'admin') return handleAdmin(req, env, ctx, url, page);
+  if (seg[0] === 'account') return (await handleAccount(req, env, ctx, url, page, store()?.settings || {})) ?? notFound();
+  if (method === 'POST' && p === '/api/razorpay/webhook') return razorpayWebhook(req, env, store()?.settings || {});
   if (seg[0] === 'media' && method === 'GET') return (await serveMedia(req, env, ctx, decodeURIComponent(path).replace(/^\/media\//, ''))) ?? notFound();
 
   if (method === 'POST' && p === '/api/chat') {
