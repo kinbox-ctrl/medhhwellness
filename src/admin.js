@@ -69,6 +69,7 @@ async function isAuthed(req, env) {
   return same(sig, await hmac(await signingKey(env), exp));
 }
 
+export const adminSessionCookie = (env, secure) => sessionCookie(env, secure);
 const sessionCookie = async (env, secure) => {
   const exp = String(Date.now() + SESSION_DAYS * 86_400_000);
   return `${COOKIE}=${exp}.${await hmac(await signingKey(env), exp)}; Path=/admin; HttpOnly; SameSite=Strict; Max-Age=${SESSION_DAYS * 86400}${secure ? '; Secure' : ''}`;
@@ -156,7 +157,7 @@ export async function handleAdmin(req, env, ctx, url, page) {
 
   if (!(await isAuthed(req, env))) {
     if (req.method !== 'GET') return back('/admin', 'Please sign in again.');
-    return view({ login: true, msg: url.searchParams.get('msg') || '' });
+    return view({ login: true, msg: url.searchParams.get('msg') || '', googleOn: gcalReady(env) && !!(await gcalAccount(env).catch(() => null)) });
   }
 
   if (path === '/admin/logout' && req.method === 'POST') {

@@ -12,6 +12,7 @@ import { config, inr } from './config.js';
 import { fmtDate, fmtTime } from './dynamic.js';
 import { sendMail, ensureMailLog, icsFor, mailReady } from './mail.js';
 import { ensureGcal, gcalAccount, setGuest } from './gcal.js';
+import { startGoogleSignIn, finishGoogleSignIn, googleSignInReady } from './googleauth.js';
 
 const COOKIE = 'medhh_member';
 const SESSION_DAYS = 30;
@@ -69,6 +70,9 @@ export async function ensureMembers(env) {
   ].map(s => env.DB.prepare(s)));
   await ensureMailLog(env);
   await ensureGcal(env);
+  // "Continue with Google": the Google account ID a member signed in with
+  const mcols = (await env.DB.prepare('pragma table_info(members)').all()).results.map(c => c.name);
+  if (!mcols.includes('google_sub')) await env.DB.prepare('alter table members add column google_sub text').run();
   ready = true;
 }
 
@@ -94,6 +98,7 @@ const secretOf = env => 'medhh-member:' + (env.MEMBER_SECRET || env.ADMIN_PASSWO
 const cookieOf = (req, name) => (req.headers.get('cookie') || '').split(/;\s*/).find(c => c.startsWith(name + '='))?.slice(name.length + 1);
 
 // cookie = id.expiry.signature; the signature includes the password salt, so a password change signs other devices out
+export async function memberSessionCookie(env, m, secure) { return sessionCookie(env, m, secure); }
 async function sessionCookie(env, m, secure) {
   const exp = Date.now() + SESSION_DAYS * 86_400_000;
   const sig = await hmacHex(secretOf(env), `${m.id}.${exp}.${m.pw_salt}`);
@@ -285,7 +290,7 @@ export async function handleAccount(req, env, ctx, url, page, settings) {
   const q = url.searchParams;
   const view = (data, status = 200) => {
     const res = page('account', { title: 'My sessions | Medhh Wellness', description: '', bodyClass: 'inner acct no-ticker', msg: q.get('msg') || '',
-      razorpay: razorpayReady(env), payTest: env.PAYMENTS_TEST === '1', mailOn: mailReady(env), FORM_FIELDS, FORM_INTRO, WAIVER, ageFrom, ddmmyyyy, inr, HOLD_MIN, ...data }, status);
+      googleOn: googleSignInReady(env), razorpay: razorpayReady(env), payTest: env.PAYMENTS_TEST === '1', mailOn: mailReady(env), FORM_FIELDS, FORM_INTRO, WAIVER, ageFrom, ddmmyyyy, inr, HOLD_MIN, ...data }, status);
     res.headers.set('Cache-Control', 'no-store'); res.headers.set('X-Robots-Tag', 'noindex');
     return res;
   };
@@ -306,6 +311,8 @@ export async function handleAccount(req, env, ctx, url, page, settings) {
   const failed = () => fails.set(ip, (fails.get(ip) || 0) + 1);
 
   /* --- signed-out pages --- */
+  if (req.method === 'GET' && path === '/account/google') return startGoogleSignIn(env, url, q.get('as') === 'admin' ? 'admin' : 'member');
+  if (req.method === 'GET' && path === '/account/google/callback') return finishGoogleSignIn(req, env, url);
   if (req.method === 'POST' && path === '/account/signup') {
     if (limited()) return go('/account?mode=signup', 'Too many attempts. Please try again in 15 minutes.');
     const f = await req.formData();
