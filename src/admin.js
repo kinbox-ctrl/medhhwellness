@@ -181,7 +181,7 @@ export async function handleAdmin(req, env, ctx, url, page) {
     const o = originals();
     const data = {
       tab, msg: q.get('msg') || '', settings: Object.fromEntries(Object.entries(s.settings).filter(([k]) => k !== 'admin_pw')), mediaUrl, inr,
-      categoryList: CATEGORIES.filter(c => c.group !== 'other'), metals: METALS, services: SERVICES.filter(s => !s.whatsappOnly),
+      categoryList: CATEGORIES, metals: METALS, services: SERVICES.filter(s => !s.whatsappOnly),
       items: s.workshops, adminProducts: products, edit: null,
       payments: payments.map(r => ({ ...r, due: isDue(r), next: nextReminder(r) })), remindEvery: REMIND_EVERY_DAYS,
     };
@@ -430,12 +430,12 @@ export async function handleAdmin(req, env, ctx, url, page) {
     /* products */
     if (path === '/admin/products') {
       const id = int(f, 'id');
-      const category = CATEGORIES.some(c => c.slug === str(f, 'category')) ? str(f, 'category') : 'bracelets';
+      const category = CATEGORIES.some(c => c.slug === str(f, 'category')) ? str(f, 'category') : 'crystals';
       const row = {
         name: str(f, 'name', 160),
         category,
         price: int(f, 'price'),
-        metal: category === 'rings' && METALS[str(f, 'metal')] ? str(f, 'metal') : 'none',
+        metal: /jewellery/.test(category) && METALS[str(f, 'metal')] ? str(f, 'metal') : 'none',
         short: str(f, 'short', 600),
         description: str(f, 'description', 8000),
         in_stock: f.get('in_stock') ? 1 : 0,

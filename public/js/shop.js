@@ -35,6 +35,8 @@
     chips.forEach(ch => { const on = ch.dataset.cat === st.cat; ch.classList.toggle('on', on); ch.setAttribute('aria-pressed', on); });
     document.querySelectorAll('.it').forEach(a => a.classList.toggle('on', a.dataset.intent === st.intent));
     status.innerHTML = `${shown} piece${shown === 1 ? '' : 's'}` + (st.intent ? ` for <b>${intentNames[st.intent]}</b> <button class="link" data-clear-intent>clear</button>` : '');
+    const desc = st.cat !== 'all' && chips.find(ch => ch.dataset.cat === st.cat)?.dataset.desc;
+    if (desc) { const d = document.createElement('span'); d.className = 'cat-desc'; d.textContent = desc; status.append(d); }
     // An empty category (no products yet) gets a "coming soon" panel instead of "nothing matches".
     const chip = chips.find(ch => ch.dataset.cat === st.cat);
     const soon = !shown && st.cat !== 'all' && !st.intent && !term && !cards.some(c => c.dataset.cats.split(' ').includes(st.cat));
@@ -79,3 +81,9 @@
 document.querySelectorAll('.pd-thumbs button').forEach(b => b.addEventListener('click', () => {
   document.querySelector('.pd-main img').src = b.dataset.src;
 }));
+
+// On a phone the category chips scroll sideways: bring the selected one into view.
+{
+  const on = document.querySelector('.chips .chip.on'), row = on?.parentElement;
+  if (on && row && row.scrollWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+}

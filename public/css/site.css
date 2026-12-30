@@ -2003,3 +2003,9 @@ svg.lotus-i.mk-lotus { stroke-width: 1.2; }
   .ac-cal { gap: 3px; }
   .ac-dl > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }
+
+/* WordPress sub-categories (Tumbled Stones under Crystals, Bracelets under Crystal Jewellery) */
+.chip.sub { font-size: .92rem; border-style: dashed; }
+.chip.sub::before { content: '↳'; margin-right: -2px; color: var(--muted); }
+.chip.sub.on::before { color: rgba(255,255,255,.75); }
+.cat-status .cat-desc { display: block; max-width: 68ch; margin-top: 4px; font-size: .95rem; color: var(--muted); }

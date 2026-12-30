@@ -157,11 +157,12 @@
         <div class="row">
           <label>Category
             <select name="category" id="catSel">
-              <% ['premium', 'everyday', 'shiva'].forEach(g => { %>
-              <optgroup label="<%= { premium: 'Premium', everyday: 'Everyday', shiva: 'Shiva' }[g] %>">
-                <% categoryList.filter(c => c.group === g).forEach(c => { %><option value="<%= c.slug %>"<%= val(e, 'category') === c.slug ? ' selected' : '' %>><%= c.name %></option><% }) %>
+              <optgroup label="Shop categories (from the WordPress shop)">
+                <% categoryList.filter(c => !c.hidden).forEach(c => { %><option value="<%= c.slug %>"<%= val(e, 'category') === c.slug ? ' selected' : '' %>><%= c.parent ? '— ' : '' %><%= c.name %></option><% }) %>
               </optgroup>
-              <% }) %>
+              <optgroup label="Not in the shop list">
+                <% categoryList.filter(c => c.hidden).forEach(c => { %><option value="<%= c.slug %>"<%= val(e, 'category') === c.slug ? ' selected' : '' %>><%= c.name %> (Shiva page)</option><% }) %>
+              </optgroup>
             </select>
           </label>
           <label>Price (₹) <small>0 = price on request</small><input type="number" name="price" min="0" step="1" value="<%= val(e, 'price', '') %>" placeholder="1499"></label>
@@ -169,7 +170,7 @@
         <fieldset class="metal" id="metalBox">
           <legend>Ring metal</legend>
           <% Object.entries(metals).forEach(([k, label]) => { %><label class="check"><input type="radio" name="metal" value="<%= k %>"<%= val(e, 'metal', 'none') === k ? ' checked' : '' %>> <%= label %></label><% }) %>
-          <p class="muted small">Gold and silver rings are made to order: the site hides the price and shows “Enquire on WhatsApp”.</p>
+          <p class="muted small">Rings and jewellery in gold or silver are made to order: the site hides the price and shows “Enquire on WhatsApp”.</p>
         </fieldset>
         <label>One-line description <small>(shown near the price)</small><textarea name="short" rows="2" maxlength="600"><%= val(e, 'short') %></textarea></label>
         <label>Full description <small>(optional; blank line = new paragraph, “- ” for bullet points)</small><textarea name="description" rows="5" maxlength="8000"><%= val(e, 'description') %></textarea></label>

@@ -1,7 +1,7 @@
 <%- include('partials/head', { bodyClass: 'inner' }) %>
 <%
   // stones that traditionally balance each dosha, matched to real products in the shop
-  const pick = words => words.map(w => products.find(p => p.name.toLowerCase().includes(w) && p.cats.includes('tumbled')) || products.find(p => p.name.toLowerCase().includes(w))).filter(Boolean)
+  const pick = words => words.map(w => products.find(p => p.name.toLowerCase().includes(w) && p.cats.includes('tumbles-stones')) || products.find(p => p.name.toLowerCase().includes(w))).filter(Boolean)
     .map(p => ({ n: p.name.replace(/ Tumbled? Stone/, ''), s: p.slug, a: p.hue.a, b: p.hue.b }));
   const stones = { vata: pick(['red jasper', 'smoky', 'hematite', 'black tourmaline']), pitta: pick(['moonstone', 'rose quartz', 'aquamarine', 'amethyst']), kapha: pick(['citrine', 'carnelian', 'pyrite', 'sunstone']) };
 %>

@@ -6,7 +6,7 @@ document.querySelectorAll('form[data-confirm]').forEach(f => f.addEventListener(
 
 const cat = document.getElementById('catSel'), metal = document.getElementById('metalBox');
 if (cat && metal) {
-  const sync = () => metal.classList.toggle('show', cat.value === 'rings');
+  const sync = () => metal.classList.toggle('show', cat.value === 'crystal-jewellery' || cat.value === 'bracelets-crystal-jewellery');
   cat.addEventListener('change', sync); sync();
 }
 

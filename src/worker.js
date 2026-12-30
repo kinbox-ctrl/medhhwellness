@@ -2,7 +2,7 @@
 // Files in public/ are served by Workers static assets before this code runs; everything else lands here.
 import { config, configure, applySettings, wa, inr } from './config.js';
 import { ensureStore, store } from './store.js';
-import { CATEGORIES, GROUPS, INTENTIONS } from './catalog.js';
+import { CATEGORIES, SHOP_CATEGORIES, OLD_CATS, INTENTIONS } from './catalog.js';
 import { groupWorkshops, pickBanner, fmtDate, fmtTime, mediaUrl, SERVICES, bookingFor, videoOf, clipsOf } from './dynamic.js';
 import { handleAdmin, serveMedia } from './admin.js';
 import { MUKHI, mukhiProduct } from './shiva.js';
@@ -12,7 +12,7 @@ import { render } from './views.gen.js';
 import { sendDueReminders } from './payments.js';
 import { handleAccount, razorpayWebhook } from './members.js';
 
-const HELPERS = { config, wa, inr, markdown, excerpt, CATEGORIES, GROUPS, INTENTIONS, fmtDate, fmtTime, mediaUrl, videoOf, clipsOf };
+const HELPERS = { config, wa, inr, markdown, excerpt, CATEGORIES, SHOP_CATEGORIES, INTENTIONS, fmtDate, fmtTime, mediaUrl, videoOf, clipsOf };
 const bookings = settings => Object.fromEntries(SERVICES.map(s => [s.key, bookingFor(settings, s.key)]));
 const meta = (title, description, image) => ({ title, description, image });
 
@@ -69,15 +69,23 @@ async function route(req, env, ctx, url) {
         'A sanctuary for holistic wellness. Meditation, pranayama, yoga, Vedic nutrition and spiritual mentoring with Monica Sharma.'),
       posts: posts.slice(0, 3), testimonials, tarot: s.tarot, program: s.program,
       tarotWorkshops: [...g.upcoming, ...g.comingSoon].filter(w => w.topic === 'tarot'),
-      featured: products.filter(p => p.image && p.priced && p.cats.includes('bracelets')).slice(0, 2).concat(products.filter(p => p.image && p.cats.includes('bath')).slice(0, 2)),
+      featured: products.filter(p => p.image && p.priced && /bracelet/i.test(p.name)).slice(0, 2).concat(products.filter(p => p.image && p.cats.includes('bath-salts')).slice(0, 2)),
     });
   }
+  // Old WordPress category pages: /product-category/crystals/tumbles-stones/ -> the shop filtered to it.
+  if (seg[0] === 'product-category') {
+    const slug = seg.slice(1).reverse().find(x => SHOP_CATEGORIES.some(c => c.slug === x));
+    return redirect(slug ? `/medhh-shop/?cat=${slug}#catalog` : '/medhh-shop/');
+  }
   if (p === '/medhh-shop') {
+    const asked = String(url.searchParams.get('cat') || 'all').toLowerCase();
+    if (asked === 'shiva' || asked === 'sacred') return redirect('/shiva/');
+    const cat = SHOP_CATEGORIES.some(c => c.slug === asked) ? asked : OLD_CATS[asked] || 'all';
     return page('shop', {
       ...meta('Medhh Shop: Natural Crystals, Bracelets, Selenite & Bath Salts',
         `${s.products.length} natural crystals, gemstone bracelets, selenite, Rudraksha and herbal bath salts, chosen with intention.`),
       products: s.products,
-      initial: { cat: ({ sacred: 'shiva', altar: 'decor' })[url.searchParams.get('cat')] || url.searchParams.get('cat') || 'all', intent: url.searchParams.get('intent') || '' },
+      initial: { cat, intent: url.searchParams.get('intent') || '' },
     });
   }
   if (p === '/shop' || p === '/shop-with-us') return redirect('/medhh-shop/');

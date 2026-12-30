@@ -15,15 +15,15 @@
 </header>
 
 <section class="wrap collections" aria-label="Collections">
-  <a class="coll" href="?cat=gemstones#catalog" data-cat-jump="gemstones">
-    <h2>Premium gemstones</h2>
-    <p>Heirloom pieces. Rings in gold and silver are made to order.</p>
-    <span><%= count('gemstones') ? count('gemstones') + ' pieces' : 'Coming soon' %></span>
+  <a class="coll" href="?cat=the-heirloom-edit#catalog" data-cat-jump="the-heirloom-edit">
+    <h2>The Heirloom Edit</h2>
+    <p>Rare and collector crystals, distinctive pieces chosen one at a time.</p>
+    <span><%= count('the-heirloom-edit') ? count('the-heirloom-edit') + ' pieces' : 'Coming soon' %></span>
   </a>
-  <a class="coll" href="?cat=bracelets#catalog" data-cat-jump="bracelets">
-    <h2>Everyday pieces</h2>
-    <p>Bracelets, rings, tumbled stones, decor, bath salts and combos.</p>
-    <span><%= CATEGORIES.filter(c => c.group === 'everyday').reduce((n, c) => n + count(c.slug), 0) %> pieces</span>
+  <a class="coll" href="?cat=crystals#catalog" data-cat-jump="crystals">
+    <h2>Crystals</h2>
+    <p>Tumbled stones, towers and points, selenite and crystal jewellery.</p>
+    <span><%= count('crystals') %> pieces</span>
   </a>
   <a class="coll coll-shiva" href="/shiva/">
     <h2>The Shiva collection</h2>
@@ -42,9 +42,9 @@
   <div class="cat-bar">
     <div class="chips" role="group" aria-label="Filter by category">
       <button class="chip<%= initial.cat === 'all' ? ' on' : '' %>" data-cat="all" aria-pressed="<%= initial.cat === 'all' %>">All <i><%= products.length %></i></button>
-      <% GROUPS.forEach(g => { CATEGORIES.filter(c => c.group === g.slug).forEach(c => { const n = count(c.slug); %>
-      <button class="chip<%= n ? '' : ' empty-cat' %><%= initial.cat === c.slug ? ' on' : '' %>" data-cat="<%= c.slug %>" data-name="<%= c.name %>" aria-pressed="<%= initial.cat === c.slug %>"><%= c.name %> <i><%= n || 'soon' %></i></button>
-      <% }) }) %>
+      <% SHOP_CATEGORIES.forEach(c => { const n = count(c.slug); %>
+      <button class="chip<%= c.parent ? ' sub' : '' %><%= n ? '' : ' empty-cat' %><%= initial.cat === c.slug ? ' on' : '' %>" data-cat="<%= c.slug %>" data-name="<%= c.name %>" data-desc="<%= c.description %>" aria-pressed="<%= initial.cat === c.slug %>"><%= c.name %> <i><%= n || 'soon' %></i></button>
+      <% }) %>
     </div>
     <div class="cat-tools">
       <label class="search"><span class="sr-only">Search products</span><input id="q" type="search" placeholder="Search the shop"></label>
