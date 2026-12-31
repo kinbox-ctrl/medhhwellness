@@ -27,7 +27,8 @@
   </div>
 </section>
 
-<% if (banner) { %><div id="next" class="wrap"><%- include('partials/ws-banner', { banner }) %></div><% } %>
+<% if (banners && banners.length) { %><div id="next" class="wrap evb-home"><%- include('partials/session-banners', { banners }) %></div>
+<% } else if (banner) { %><div id="next" class="wrap"><%- include('partials/ws-banner', { banner }) %></div><% } %>
 
 <nav class="offer wrap" aria-label="Explore our offerings">
   <p class="offer-title"><span>Explore our offerings</span></p>

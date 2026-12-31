@@ -176,6 +176,24 @@ export const istDay = iso => new Date(Date.parse(iso) + IST).toISOString().slice
 const todayIst = () => new Date(Date.now() + IST).toISOString().slice(0, 10);
 
 // seats taken = paid + pending ones still inside their hold
+// Banners for upcoming sessions and workshops (member dashboard and homepage):
+// bookable sessions and dated workshops soonest first, then "coming soon" workshops.
+export async function sessionBanners(env, { soon, bookedIds = new Set(), workshops } = {}) {
+  if (!env.DB) return [];
+  if (!soon) {
+    await ensureMembers(env);
+    soon = (await slotsWithSeats(env, 'where s.published = 1 and s.starts_at > ?', new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)))
+      .filter(s => Date.parse(s.starts_at) > Date.now());
+  }
+  let ws = workshops;
+  if (!ws) try { ws = (await env.DB.prepare('select * from workshops where published = 1').all()).results || []; } catch { ws = []; }
+  const g = groupWorkshops(ws);
+  return [
+    ...soon.slice(0, 5).map(s => ({ type: 'session', at: s.starts_at, slot: s, booked: bookedIds.has(s.id) })),
+    ...g.upcoming.filter(w => Date.parse(w.starts_at) > Date.now()).map(w => ({ type: 'workshop', at: w.starts_at, w })),
+  ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).concat(g.comingSoon.map(w => ({ type: 'soon', w }))).slice(0, 8);
+}
+
 export async function slotsWithSeats(env, where = '', ...binds) {
   const { results } = await env.DB.prepare(`select s.*,
       (select count(*) from bookings b where b.slot_id = s.id and (b.status = 'paid' or (b.status = 'pending' and b.hold_until > ?))) as taken
@@ -423,14 +441,7 @@ export async function handleAccount(req, env, ctx, url, page, settings) {
       .filter(s => Date.parse(s.starts_at) > Date.now()).slice(0, 6);
     const day = /^\d{4}-\d{2}-\d{2}$/.test(q.get('d') || '') ? q.get('d') : '';
     const bookedIds = new Set(live.map(b => b.slot_id));
-    // banners: bookable sessions and published workshops, soonest first, then "coming soon" workshops
-    let ws = [];
-    try { ws = (await env.DB.prepare('select * from workshops where published = 1').all()).results || []; } catch {}
-    const g = groupWorkshops(ws);
-    const banners = [
-      ...soon.slice(0, 5).map(s => ({ type: 'session', at: s.starts_at, slot: s, booked: bookedIds.has(s.id) })),
-      ...g.upcoming.filter(w => Date.parse(w.starts_at) > Date.now()).map(w => ({ type: 'workshop', at: w.starts_at, w })),
-    ].sort((a, b) => a.at.localeCompare(b.at)).concat(g.comingSoon.map(w => ({ type: 'soon', w }))).slice(0, 8);
+    const banners = await sessionBanners(env, { soon, bookedIds });
     return view({ banners, mediaUrl,
       mode: 'dashboard', me, today, month, prev: new Date(Date.UTC(y, mo - 2, 1)).toISOString().slice(0, 7), next, first,
       monthSlots, day, daySlots: day ? monthSlots.filter(s => istDay(s.starts_at) === day) : [], soon, bookedIds: [...bookedIds],

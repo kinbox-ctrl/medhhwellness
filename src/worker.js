@@ -11,7 +11,7 @@ import { markdown, excerpt } from './markdown.js';
 import { chatEnabled, cleanHistory, streamChat } from './chat.js';
 import { render } from './views.gen.js';
 import { sendDueReminders } from './payments.js';
-import { handleAccount, razorpayWebhook } from './members.js';
+import { handleAccount, razorpayWebhook, sessionBanners } from './members.js';
 
 const HELPERS = { config, wa, inr, markdown, excerpt, fmtDate, fmtTime, mediaUrl, videoOf, clipsOf };
 const bookings = settings => Object.fromEntries(SERVICES.map(s => [s.key, bookingFor(settings, s.key)]));
@@ -129,6 +129,7 @@ async function route(req, env, ctx, url) {
     const { posts, products, testimonials } = s;
     return page('home', {
       banner: pickBanner(s.workshops), upcoming: groupWorkshops(s.workshops).upcoming,
+      banners: await sessionBanners(env, { workshops: s.workshops }).catch(() => []),
       ...meta('Medhh Wellness: Meditation, Pranayama, Vedic Nutrition & Spiritual Mentoring',
         'A sanctuary for holistic wellness. Meditation, pranayama, yoga, Vedic nutrition and spiritual mentoring with Monica Sharma.'),
       posts: posts.slice(0, 3), testimonials, tarot: s.tarot, program: s.program,

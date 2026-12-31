@@ -2139,3 +2139,7 @@ svg.lotus-i.mk-lotus { stroke-width: 1.2; }
   .evb-nav { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) { .evb-track { scroll-behavior: smooth; } }
+
+/* homepage: the same banners under the hero */
+.evb-home { padding-top: clamp(30px, 4.5vw, 56px); }
+.evb-home .evb { margin-bottom: 0; }
