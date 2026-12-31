@@ -9,7 +9,7 @@
 // Until then members can choose sessions, but paid sessions wait for payment (Monica can mark them paid in /admin).
 // PAYMENTS_TEST=1 (only in .dev.vars, never in production) shows a "simulate payment" button for local testing.
 import { config, inr } from './config.js';
-import { fmtDate, fmtTime } from './dynamic.js';
+import { fmtDate, fmtTime, groupWorkshops, mediaUrl } from './dynamic.js';
 import { sendMail, ensureMailLog, icsFor, mailReady } from './mail.js';
 import { ensureGcal, gcalAccount, setGuest } from './gcal.js';
 import { startGoogleSignIn, finishGoogleSignIn, googleSignInReady } from './googleauth.js';
@@ -411,7 +411,6 @@ export async function handleAccount(req, env, ctx, url, page, settings) {
     const first = `${month}-01`, next = new Date(Date.UTC(y, mo, 1)).toISOString().slice(0, 7);
     // a little either side of the month, in IST
     const from = new Date(Date.UTC(y, mo - 1, 1) - IST - 86_400_000).toISOString(), to = new Date(Date.UTC(y, mo, 1) - IST + 86_400_000).toISOString();
-    const nowIso = new Date().toISOString();
     const monthSlots = (await slotsWithSeats(env, 'where s.published = 1 and s.starts_at >= ? and s.starts_at < ?', from, to))
       .filter(s => istDay(s.starts_at).startsWith(month) && Date.parse(s.starts_at) > Date.now());
     const { results: mine } = await env.DB.prepare(`select b.*, s.title, s.starts_at, s.minutes, s.meet_link, s.description from bookings b join slots s on s.id = b.slot_id
@@ -419,10 +418,20 @@ export async function handleAccount(req, env, ctx, url, page, settings) {
     const live = mine.filter(b => b.status === 'paid' || b.hold_until > Date.now());
     const upcomingMine = live.filter(b => Date.parse(b.starts_at) + b.minutes * 60_000 > Date.now());
     const pastMine = mine.filter(b => b.status === 'paid' && Date.parse(b.starts_at) + b.minutes * 60_000 <= Date.now()).reverse();
-    const soon = (await slotsWithSeats(env, 'where s.published = 1 and s.starts_at > ?', nowIso)).slice(0, 6);
+    // starts_at carries +05:30, so compare as times, not as text (a session at 7 am IST today has started by 1:30 am UTC)
+    const soon = (await slotsWithSeats(env, 'where s.published = 1 and s.starts_at > ?', new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)))
+      .filter(s => Date.parse(s.starts_at) > Date.now()).slice(0, 6);
     const day = /^\d{4}-\d{2}-\d{2}$/.test(q.get('d') || '') ? q.get('d') : '';
     const bookedIds = new Set(live.map(b => b.slot_id));
-    return view({
+    // banners: bookable sessions and published workshops, soonest first, then "coming soon" workshops
+    let ws = [];
+    try { ws = (await env.DB.prepare('select * from workshops where published = 1').all()).results || []; } catch {}
+    const g = groupWorkshops(ws);
+    const banners = [
+      ...soon.slice(0, 5).map(s => ({ type: 'session', at: s.starts_at, slot: s, booked: bookedIds.has(s.id) })),
+      ...g.upcoming.filter(w => Date.parse(w.starts_at) > Date.now()).map(w => ({ type: 'workshop', at: w.starts_at, w })),
+    ].sort((a, b) => a.at.localeCompare(b.at)).concat(g.comingSoon.map(w => ({ type: 'soon', w }))).slice(0, 8);
+    return view({ banners, mediaUrl,
       mode: 'dashboard', me, today, month, prev: new Date(Date.UTC(y, mo - 2, 1)).toISOString().slice(0, 7), next, first,
       monthSlots, day, daySlots: day ? monthSlots.filter(s => istDay(s.starts_at) === day) : [], soon, bookedIds: [...bookedIds],
       upcomingMine, pastMine, meetLinkFor: s => meetLinkFor(s, settings), istDay, fmtDate, fmtTime,

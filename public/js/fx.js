@@ -127,3 +127,22 @@
     });
   }, { passive: true });
 })();
+
+/* member dashboard: arrows for the upcoming-session banners */
+(() => {
+  const track = document.querySelector('.evb-track');
+  if (!track) return;
+  const arrows = [...document.querySelectorAll('.evb-arrow')];
+  const sync = () => {
+    const max = track.scrollWidth - track.clientWidth - 2;
+    arrows.forEach(a => { a.disabled = a.dataset.dir < 0 ? track.scrollLeft <= 2 : track.scrollLeft >= max; });
+    if (max <= 0) arrows.forEach(a => { a.hidden = true; });
+  };
+  arrows.forEach(a => a.addEventListener('click', () => {
+    const card = track.querySelector('.evb-card');
+    track.scrollBy({ left: Number(a.dataset.dir) * ((card?.offsetWidth || 320) + 16) });
+  }));
+  track.addEventListener('scroll', () => requestAnimationFrame(sync), { passive: true });
+  addEventListener('resize', sync);
+  sync();
+})();

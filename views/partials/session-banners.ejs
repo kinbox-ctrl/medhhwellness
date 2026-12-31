@@ -1,0 +1,55 @@
+<%# Upcoming sessions and workshops as banners on the member dashboard. %>
+<% if (banners && banners.length) { %>
+<section class="evb" aria-labelledby="evbH">
+  <div class="evb-head">
+    <h2 id="evbH" class="ac-h2">Coming up at Medhh</h2>
+    <% if (banners.length > 1) { %><p class="evb-nav"><button type="button" class="evb-arrow" data-dir="-1" aria-label="Previous">‹</button><button type="button" class="evb-arrow" data-dir="1" aria-label="Next">›</button></p><% } %>
+  </div>
+  <div class="evb-track" tabindex="0" aria-label="Upcoming sessions and workshops">
+  <% banners.forEach((bn, i) => {
+       const sl = bn.slot, wk = bn.w, dated = bn.type !== 'soon';
+       const title = sl ? sl.title : wk.title;
+       const blurb = sl ? sl.description : wk.summary;
+       const short = blurb && blurb.length > 150 ? blurb.slice(0, blurb.lastIndexOf(' ', 140)) + '…' : blurb;
+       const img = wk && wk.image ? mediaUrl(wk.image) : '';
+       const href = sl ? (bn.booked ? '#mineH' : sl.left ? '/account/book/' + sl.id : '') : (wk.link || '/workshops/');
+       const ext = /^https?:/.test(href);
+       const kind = sl ? 'Live session' : bn.type === 'workshop' ? 'Workshop' : 'Opening soon';
+       const tone = sl ? 'olive' : bn.type === 'workshop' ? 'earth' : 'sand'; %>
+    <article class="evb-card evb-<%= tone %><%= i === 0 ? ' evb-lead' : '' %><%= img ? ' has-img' : '' %>">
+      <% if (img) { %><img class="evb-img" src="<%= img %>" alt="" loading="lazy" onerror="this.closest('.evb-card').classList.remove('has-img');this.remove()"><% } %>
+      <svg class="evb-lotus" viewBox="180 190 710 395" aria-hidden="true"><path d="M190,498 C240,455 300,440 368,462 M190,498 C290,580 430,595 548,530 M284,312 C330,308 370,325 400,347 M284,312 C310,430 390,520 535,527 M402,313 C470,345 545,420 548,525 M402,313 C390,430 450,500 545,528 M468,200 C435,235 425,275 431,328 M468,200 C500,215 525,245 540,272 M566,246 C520,285 500,330 502,390 M566,246 C610,290 632,340 623,397 M682,211 C645,225 615,250 595,280 M682,211 C700,255 702,295 694,344 M808,318 C690,315 590,400 560,525 M808,318 C780,430 700,510 560,527 M880,486 C840,455 800,444 748,450 M880,486 C790,580 670,595 548,530"/></svg>
+      <div class="evb-date">
+        <% if (dated) { %>
+          <b><%= fmtDate(bn.at, { day: 'numeric' }) %></b>
+          <span><%= fmtDate(bn.at, { month: 'short' }) %></span>
+          <span><%= fmtDate(bn.at, { weekday: 'short' }) %></span>
+        <% } else { %><b class="evb-om" lang="hi">ॐ</b><span>Dates</span><span>soon</span><% } %>
+      </div>
+      <div class="evb-body">
+        <p class="evb-kind"><%= kind %></p>
+        <h3><%= title %></h3>
+        <% if (short) { %><p class="evb-blurb"><%= short %></p><% } %>
+        <ul class="evb-meta">
+          <% if (dated) { %><li><span class="countdown" data-start="<%= bn.at %>"><%= fmtTime(bn.at) %></span></li><% } %>
+          <% if (sl) { %>
+            <li><%= sl.minutes %> min</li>
+            <li><%= sl.price ? inr(sl.price) : 'Free' %></li>
+            <li><%= sl.left ? (sl.left <= 3 ? 'Only ' : '') + sl.left + ' place' + (sl.left > 1 ? 's' : '') + ' left' : 'Full' %></li>
+            <li>Google Meet</li>
+          <% } else { %>
+            <% [wk.when_note, wk.mode].filter(Boolean).forEach(m => { %><li><%= m %></li><% }) %>
+          <% } %>
+        </ul>
+      </div>
+      <p class="evb-cta">
+        <% if (sl && bn.booked) { %><span class="evb-booked">You’re booked</span>
+        <% } else if (sl && !sl.left) { %><span class="evb-booked">Fully booked</span>
+        <% } else if (bn.type === 'soon') { %><a class="btn evb-btn" href="<%= wa('Namaste Medhh 🙏 Please tell me when "' + title + '" opens for booking.') %>" target="_blank" rel="noopener">Notify me</a>
+        <% } else { %><a class="btn evb-btn" href="<%= href %>"<%- ext ? ' target="_blank" rel="noopener"' : '' %>><%= sl ? 'Book your place' : 'Reserve your spot' %></a><% } %>
+      </p>
+    </article>
+  <% }) %>
+  </div>
+</section>
+<% } %>
