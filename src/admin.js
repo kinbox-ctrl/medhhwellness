@@ -12,7 +12,7 @@ import { DEFAULT_TAROT, tarotFrom, TAROT_PROGRAM, programFrom, lines, paras, pai
 import { isDue, nextReminder, reminderText, waTo, REMIND_EVERY_DAYS } from './payments.js';
 import { ensureMembers, slotsWithSeats, confirmBooking, sendBookingMails, syncGuest, resetLink, FORM_FIELDS, WAIVER, ageFrom, ddmmyyyy, istDay, meetLinkFor, PRIVATE_LENGTHS, upiInfo } from './members.js';
 import { mailReady, sendMail } from './mail.js';
-import { gcalReady, gcalAccount, redirectUri, connectUrl, googleCallback, disconnect, createMeetEvent, updateEvent, deleteEvent } from './gcal.js';
+import { gcalReady, gcalAccount, redirectUri, connectUrl, googleCallback, disconnect, createMeetEvent, updateEvent, deleteEvent, setGuest } from './gcal.js';
 
 const COOKIE = 'medhh_admin';
 const SESSION_DAYS = 7;
@@ -109,6 +109,109 @@ const int = (f, k) => Math.max(0, Math.round(+str(f, k) || 0));
 const link = (f, k) => { const v = str(f, k, 1000); return /^https?:\/\//i.test(v) ? v : ''; };
 // <input type="datetime-local"> gives "2026-12-20T19:00"; times are entered in IST.
 const istIso = v => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? `${v}:00+05:30` : null;
+
+/* ---------- class schedules: every Monday/Tuesday… until a date, or chosen dates; members booked into all of them ---------- */
+const DAY_MS = 86_400_000;
+const MAX_SCHEDULE = 400;
+const UNTIL_MONTHS = { '1m': 1, '3m': 3, '6m': 6, '1y': 12 };
+export const WEEKDAYS = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']];
+// the start times (IST ISO) a schedule form asks for, or { error }
+function scheduleFrom(f) {
+  const v = str(f, 'starts_at');
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v)) return { error: 'A title, date and time are needed.' };
+  const [date, time] = v.split('T');
+  const day = d => Date.parse(d + 'T00:00:00Z');
+  const at = ms => `${new Date(ms).toISOString().slice(0, 10)}T${time}:00+05:30`;
+  const mode = str(f, 'repeat_mode');
+  if (mode !== 'weekly' && mode !== 'dates') return { list: [`${v}:00+05:30`], label: '' };
+  let list = [], label;
+  if (mode === 'weekly') {
+    const start = day(date);
+    let days = [...new Set(f.getAll('days').map(Number))].filter(d => d >= 0 && d < 7);
+    if (!days.length) days = [new Date(start).getUTCDay()];
+    const u = str(f, 'until'); let end;
+    if (UNTIL_MONTHS[u]) { const e = new Date(start); e.setUTCMonth(e.getUTCMonth() + UNTIL_MONTHS[u]); end = e.getTime() - DAY_MS; }
+    else {
+      const ud = str(f, 'until_date');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(ud)) return { error: 'Choose the date the classes run until.' };
+      end = day(ud);
+    }
+    if (end < start) return { error: 'The end date is before the first class.' };
+    if (end - start > 366 * DAY_MS) return { error: 'A schedule can run for up to one year at a time. Add the next year later.' };
+    for (let t = start; t <= end; t += DAY_MS) if (days.includes(new Date(t).getUTCDay())) list.push(at(t));
+    label = `every ${WEEKDAYS.filter(([d]) => days.includes(d)).map(([, n]) => n).join(', ')} until ${fmtDate(at(end), { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  } else {
+    const ds = [date, ...str(f, 'dates', 20000).split(/[\s,]+/)].filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d));
+    list = [...new Set(ds)].sort().map(d => at(day(d)));
+    label = `on ${list.length} chosen date${list.length > 1 ? 's' : ''}`;
+  }
+  const now = Date.now();
+  list = list.filter(x => Date.parse(x) > now);
+  if (!list.length) return { error: 'None of those dates are in the future.' };
+  if (list.length > MAX_SCHEDULE) return { error: `That makes ${list.length} classes; up to ${MAX_SCHEDULE} can be added at once. Choose a shorter period or fewer days.` };
+  return { list, label };
+}
+const chunks = (xs, n) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
+export const PAY_MODES = [
+  ['paid', 'Already paid', 'e.g. a monthly fee paid to you directly; nothing shows as owed'],
+  ['later', 'Attend now, pay later', 'each class’s fee shows as pending under Payments until it is paid'],
+  ['pay', 'They pay for each class', 'each class waits on their My sessions page until they pay; the Meet link shows once paid'],
+];
+// Book members into sessions (skipping ones they already hold, and full ones). One email per member, not one per class.
+async function addMembers(env, slotIds, memberIds, mode, settings) {
+  const out = { added: 0, full: 0, already: 0, people: [] };
+  memberIds = [...new Set(memberIds)].filter(Boolean).slice(0, 90);
+  if (!memberIds.length || !slotIds.length) return out;
+  const people = (await env.DB.prepare(`select id, name, email from members where status = 'active' and id in (${memberIds.map(() => '?')})`).bind(...memberIds).all()).results;
+  if (!people.length) return out;
+  let slots = [];
+  for (const c of chunks(slotIds, 90)) slots.push(...await slotsWithSeats(env, `where s.id in (${c.map(() => '?')})`, ...c));
+  slots.sort((x, y) => Date.parse(x.starts_at) - Date.parse(y.starts_at));
+  const have = new Set();
+  for (const c of chunks(slotIds, 90)) {
+    const { results } = await env.DB.prepare(`select slot_id, member_id from bookings where status != 'cancelled' and slot_id in (${c.map(() => '?')})`).bind(...c).all();
+    results.forEach(b => have.add(`${b.slot_id}:${b.member_id}`));
+  }
+  const ins = [], per = {};
+  for (const s of slots) {
+    let left = s.left;
+    for (const m of people) {
+      if (have.has(`${s.id}:${m.id}`)) { out.already++; continue; }
+      if (left <= 0) { out.full++; continue; }
+      left--;
+      const free = !s.price;
+      const st = free || mode !== 'pay' ? 'paid' : 'pending';
+      ins.push(env.DB.prepare(`insert into bookings (slot_id, member_id, status, amount, due, hold_until, payment_id, paid_at) values (?, ?, ?, ?, ?, ?, ?, ${st === 'paid' && (free || mode === 'paid') ? "datetime('now')" : 'null'})`)
+        .bind(s.id, m.id, st, s.price, !free && mode === 'later' ? s.price : 0, st === 'pending' ? Date.parse(s.starts_at) : 0, !free && mode === 'paid' ? 'manual' : ''));
+      (per[m.id] ||= []).push(s);
+    }
+  }
+  for (const c of chunks(ins, 200)) await env.DB.batch(c);
+  out.added = ins.length;
+  out.people = people.filter(m => per[m.id]);
+  // Google Calendar guest (the series' Meet event), and one email each with the dates and the Meet link
+  const google = settings.gcal_invite !== '0' && await gcalAccount(env).catch(() => null);
+  let guestCalls = 0;
+  for (const m of out.people) {
+    const mine = per[m.id];
+    if (google && mode !== 'pay') for (const s of mine.filter(s => s.gcal_event_id)) {
+      if (guestCalls++ >= 20) break;
+      await setGuest(env, s, m, true).catch(e => console.error('gcal guest', e.message));
+    }
+    if (!mailReady(env)) continue;
+    const first = mine[0], meet = meetLinkFor(first, settings), price = first.price;
+    const dates = mine.slice(0, 14).map(s => `• ${fmtDate(s.starts_at, { weekday: 'short', day: 'numeric', month: 'short' })}, ${fmtTime(s.starts_at)}`);
+    await sendMail(env, { to: m.email, subject: `You're booked: ${first.title} (${mine.length} class${mine.length > 1 ? 'es' : ''})`,
+      text: [`Namaste ${m.name} 🙏`, '', `Medhh has booked you into ${mine.length} class${mine.length > 1 ? 'es' : ''} of "${first.title}" (${first.minutes} min each):`, '',
+        ...dates, mine.length > 14 ? `…and ${mine.length - 14} more` : '', '',
+        !price ? '' : mode === 'paid' ? 'Your fee is already settled.' : mode === 'later' ? `The fee of ${inr(price)} per class can be paid after each class, from your account.` : `Please pay ${inr(price)} for each class from your account; the Google Meet link shows there once it is paid.`,
+        mode !== 'pay' || !price ? (meet ? `Google Meet: ${meet}` : 'Your Google Meet link will be on your My sessions page.') : '',
+        'You also get a reminder with the link 1 hour before each class.', `Your sessions: ${config.siteUrl}/account`, '', 'With warmth,', 'Medhh Wellness'].filter((l, i, a) => l || a[i - 1]).join('\n') }).catch(() => {});
+  }
+  return out;
+}
+const addedNote = r => !r.people.length ? (r.already ? ' Those members were already booked.' : r.full ? ' Nobody could be added: the classes are full.' : '')
+  : ` Booked ${r.people.map(m => m.name).join(', ')} into ${r.added} place${r.added > 1 ? 's' : ''}.${r.full ? ` ${r.full} place${r.full > 1 ? 's' : ''} could not be booked because the class was full.` : ''}`;
 
 async function putImage(env, file, prefix) {
   if (!file || typeof file === 'string' || !file.size) return null;
@@ -293,6 +396,12 @@ export async function handleAdmin(req, env, ctx, url, page) {
       data.mailLog = await all('select * from mail_log order by id desc limit 12');
       data.gcal = { ready: gcalReady(env), account: await gcalAccount(env), redirect: redirectUri(env, url), invite: s.settings.gcal_invite !== '0' };
       data.istDay = istDay;
+      data.memberPick = await all("select id, name, email from members where status = 'active' order by name collate nocase");
+      Object.assign(data, { WEEKDAYS, PAY_MODES, openSeries: q.get('series') || '' });
+      // a schedule shows as its next class plus a count; ?series= opens all of it
+      const ser = {};
+      data.slots.filter(x => x.series && x.upcoming).forEach(x => { const r = (ser[x.series] ||= { n: 0, first: x.id, last: x.starts_at }); r.n++; r.last = x.starts_at; });
+      data.seriesMeta = ser;
     }
     if (tab === 'members') {
       data.members = await all(`select m.id, m.name, m.email, m.phone, m.enrolled_at, m.status, m.created_at,
@@ -346,13 +455,29 @@ export async function handleAdmin(req, env, ctx, url, page) {
         } else if (autoMeet) note = await meetNote([{ ...old, ...row, id }]);
         return done('classes', 'Saved.' + note);
       }
-      const cols = Object.keys(row);
-      const repeat = Math.min(26, Math.max(1, int(f, 'repeat') || 1));
-      const t0 = Date.parse(row.starts_at);
-      const rows = Array.from({ length: repeat }, (_, i) => ({ ...row, starts_at: new Date(t0 + i * 7 * 86_400_000 + 5.5 * 3600e3).toISOString().slice(0, 19) + '+05:30' }));
-      const res = await env.DB.batch(rows.map(r => env.DB.prepare(`insert into slots (${cols}) values (${cols.map(() => '?')})`).bind(...Object.values(r))));
-      const note = autoMeet ? await meetNote(rows.map((r, i) => ({ ...r, id: res[i].meta.last_row_id }))) : '';
-      return done('classes', (repeat > 1 ? `Added ${repeat} weekly sessions of "${row.title}".` : `Added "${row.title}".`) + note);
+      const sch = scheduleFrom(f);
+      if (sch.error) return back(back2, sch.error);
+      const memberIds = f.getAll('members').map(Number);
+      const payMode = PAY_MODES.some(([k]) => k === str(f, 'pay_mode')) ? str(f, 'pay_mode') : 'paid';
+      const picked = [...new Set(memberIds)].filter(Boolean).length;
+      if (picked > row.capacity) return back(back2, `You chose ${picked} members but there ${row.capacity === 1 ? "is only 1 place" : `are only ${row.capacity} places`}. Raise the places first.`);
+      const series = sch.list.length > 1 ? crypto.randomUUID().slice(0, 8) : '';
+      const rows = sch.list.map(at => ({ ...row, starts_at: at, series }));
+      const cols = Object.keys(rows[0]);
+      const ids = [];
+      for (const c of chunks(rows, 200)) (await env.DB.batch(c.map(r => env.DB.prepare(`insert into slots (${cols}) values (${cols.map(() => '?')})`).bind(...Object.values(r))))).forEach(r => ids.push(r.meta.last_row_id));
+      let note = '';
+      if (autoMeet && rows.length === 1) note = await meetNote([{ ...rows[0], id: ids[0] }]);
+      else if (autoMeet) {
+        // one Meet link for the whole schedule: made on the first class's calendar event, shared by the rest
+        try {
+          const l = await createMeetEvent(env, { ...rows[0], id: ids[0] });
+          await env.DB.prepare("update slots set meet_link = ? where series = ? and meet_link = ''").bind(l, series).run();
+          note = ' One Google Meet link was made for the whole schedule.';
+        } catch (e) { note = ` The Google Meet link could not be made: ${e.message}`; }
+      }
+      const added = await addMembers(env, ids, memberIds, payMode, (await ensureStore(env, ctx, { fresh: true })).settings);
+      return done('classes', (rows.length > 1 ? `Added ${rows.length} classes of "${row.title}", ${sch.label}.` : `Added "${row.title}".`) + note + addedNote(added));
     }
     /* private one-to-one requests: accept with a time and fee (the member then pays, and gets the Meet link), or decline */
     if (path === '/admin/private/accept' || path === '/admin/private/decline') {
@@ -406,6 +531,34 @@ export async function handleAdmin(req, env, ctx, url, page) {
       return done('private', `Accepted. ${r.name} can now pay ${inr(fee)} from their account; the Meet link goes to them as soon as they pay.` + note);
     }
 
+    /* book registered members into one class, or into it and the rest of its schedule */
+    if (path === '/admin/slots/members') {
+      const x = await env.DB.prepare('select * from slots where id = ?').bind(int(f, 'id')).first();
+      if (!x) return done('classes', 'Session not found.');
+      const ids = x.series && f.get('scope') === 'series'
+        ? (await env.DB.prepare('select id from slots where series = ? and starts_at >= ?').bind(x.series, x.starts_at).all()).results.map(r => r.id) : [x.id];
+      const payMode = PAY_MODES.some(([k]) => k === str(f, 'pay_mode')) ? str(f, 'pay_mode') : 'paid';
+      const memberIds = f.getAll('members').map(Number).filter(Boolean);
+      if (!memberIds.length) return done('classes', 'Choose at least one member to add.');
+      const r = await addMembers(env, ids, memberIds, payMode, (await ensureStore(env, ctx, { fresh: true })).settings);
+      return done('classes', (r.people.length ? `Done.` : 'Nothing changed.') + addedNote(r));
+    }
+    /* delete this class and the rest of its schedule (classes someone has actually paid for are hidden instead) */
+    if (path === '/admin/series/delete') {
+      const x = await env.DB.prepare('select * from slots where id = ?').bind(int(f, 'id')).first();
+      if (!x?.series) return done('classes', 'Session not found.');
+      const { results: rest } = await env.DB.prepare(`select s.*, (select count(*) from bookings b where b.slot_id = s.id and b.status = 'paid' and b.amount > 0 and b.due = 0) as paid
+        from slots s where s.series = ? and s.starts_at >= ?`).bind(x.series, x.starts_at).all();
+      const keep = rest.filter(s => s.paid), drop = rest.filter(s => !s.paid);
+      const google = await gcalAccount(env);
+      const stillUsed = (await env.DB.prepare('select count(*) as n from slots where series = ? and starts_at < ?').bind(x.series, x.starts_at).first()).n;
+      if (google && !stillUsed) for (const s of drop.filter(s => s.gcal_event_id)) await deleteEvent(env, s).catch(() => {});
+      for (const c of chunks(drop.map(s => s.id), 90)) await env.DB.batch([
+        env.DB.prepare(`delete from bookings where slot_id in (${c.map(() => '?')})`).bind(...c),
+        env.DB.prepare(`delete from slots where id in (${c.map(() => '?')})`).bind(...c)]);
+      for (const c of chunks(keep.map(s => s.id), 90)) await env.DB.prepare(`update slots set published = 0 where id in (${c.map(() => '?')})`).bind(...c).run();
+      return done('classes', `Deleted ${drop.length} class${drop.length === 1 ? '' : 'es'} from the schedule.${keep.length ? ` ${keep.length} with paid bookings ${keep.length > 1 ? 'were' : 'was'} hidden instead; contact those people about refunds.` : ''}`);
+    }
     if (path === '/admin/slots/delete') {
       const id = int(f, 'id');
       const paid = await env.DB.prepare("select count(*) as n from bookings where slot_id = ? and status = 'paid'").bind(id).first();
@@ -415,7 +568,9 @@ export async function handleAdmin(req, env, ctx, url, page) {
       }
       const old = await env.DB.prepare('select * from slots where id = ?').bind(id).first();
       let note = '';
-      if (old?.gcal_event_id && await gcalAccount(env)) { try { await deleteEvent(env, old); note = ' Its Google Calendar event was removed too.'; } catch (e) { note = ` Remove it from Google Calendar yourself (${e.message}).`; } }
+      const shared = old?.series && old.meet_link ? (await env.DB.prepare('select count(*) as n from slots where series = ? and meet_link = ? and id != ?').bind(old.series, old.meet_link, id).first()).n : 0;
+      if (shared) note = ' Its Google Meet link is kept, because the rest of the schedule uses it.';
+      else if (old?.gcal_event_id && await gcalAccount(env)) { try { await deleteEvent(env, old); note = ' Its Google Calendar event was removed too.'; } catch (e) { note = ` Remove it from Google Calendar yourself (${e.message}).`; } }
       await env.DB.batch([env.DB.prepare('delete from bookings where slot_id = ?').bind(id), env.DB.prepare('delete from slots where id = ?').bind(id)]);
       return done('classes', 'Session deleted.' + note);
     }
@@ -860,8 +1015,9 @@ export async function handleAdmin(req, env, ctx, url, page) {
     if (path === '/admin/settings') {
       const keys = [...SITE_FIELDS.map(([k]) => 'site_' + k), 'site_announce', 'site_announce_link'];
       await env.DB.batch(keys.map(k => env.DB.prepare('insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value')
-        .bind(k, k.endsWith('announce_link') ? (link(f, k) || (str(f, k, 300).startsWith('/') ? str(f, k, 300) : '')) : str(f, k, 300))));
-      return done('settings', 'Site settings saved.');
+        .bind(k, k.endsWith('announce_link') ? (link(f, k) || (str(f, k, 300).startsWith('/') ? str(f, k, 300) : '')) : str(f, k, 300)))
+        .concat(env.DB.prepare("insert into settings (key, value) values ('shop_on', ?) on conflict(key) do update set value = excluded.value").bind(f.get('shop_on') ? '1' : '0')));
+      return done('settings', f.get('shop_on') ? 'Site settings saved. The shop is showing on the site.' : 'Site settings saved. The shop is hidden from the site.');
     }
   } catch (e) {
     console.error('admin error:', e);

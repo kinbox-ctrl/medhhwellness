@@ -235,3 +235,32 @@ form.stack{display:grid;gap:10px;margin:16px 0}
 .upi-set-empty { width: 180px; height: 180px; border: 1px dashed #cdbf9f; border-radius: 12px; display: grid; place-items: center; color: #8a826f; }
 @media (max-width: 640px) { .upi-set-grid { grid-template-columns: 1fr; } }
 .spays .grid2 { grid-template-columns: 1fr; gap: 6px; }
+
+/* class schedules */
+.sched-modes{display:flex;flex-wrap:wrap;gap:6px 18px}
+.sched-part{display:grid;gap:10px}
+.sched-days{display:flex;flex-wrap:wrap;gap:6px}
+.sched-days label{position:relative}
+.sched-days input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.sched-days span{display:inline-block;min-width:3.1em;text-align:center;padding:7px 10px;border:1px solid var(--line);border-radius:999px;font-weight:600;font-size:.9rem;background:#fff;transition:background .15s,color .15s,border-color .15s}
+.sched-days input:checked+span{background:var(--leaf,#4f5b35);border-color:var(--leaf,#4f5b35);color:#fff}
+.sched-days input:focus-visible+span{outline:2px solid var(--leaf,#4f5b35);outline-offset:2px}
+.sched-add{display:flex;gap:8px;align-items:center}
+.sched-add input{flex:1}
+.sched-chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.sched-chips:empty{display:none}
+.sched-chips li{display:inline-flex;align-items:center;gap:4px;padding:4px 4px 4px 11px;border-radius:999px;background:#eef0e6;color:#3e4929;font-size:.88rem;font-weight:600}
+.sched-chips button{border:0;background:none;font-size:1.1rem;line-height:1;width:24px;height:24px;border-radius:50%;cursor:pointer;color:inherit}
+.sched-chips button:hover{background:rgba(0,0,0,.08)}
+.sched-count{margin:0;font-weight:600;color:#3e4929}
+.sched-count:empty{display:none}
+.mpick{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px 10px;background:#fff;display:grid}
+.mpick label{padding:7px 0;border-bottom:1px solid var(--line);font-weight:500;align-items:flex-start}
+.mpick label:last-child{border-bottom:0}
+.mpick label[hidden]{display:none}
+.mpick small{display:block;color:var(--soft);font-weight:400}
+.ser-tag{display:inline-block;margin-top:4px;padding:2px 9px;border-radius:999px;background:#eef0e6;color:#3e4929;font-size:.78rem;font-weight:600}
+.addm{margin:8px 0;border:1px dashed var(--line);border-radius:10px;padding:6px 10px}
+.addm summary{cursor:pointer;font-weight:600;color:#3e4929}
+.addm form{display:grid;gap:10px;margin-top:8px}
+.sched-part[hidden],.sched [hidden]{display:none}

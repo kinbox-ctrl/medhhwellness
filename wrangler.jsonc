@@ -21,7 +21,7 @@
   "observability": { "enabled": true },
 
   // Daily at 10:00 IST: email payment reminders that are due (only if RESEND_API_KEY + REMINDER_FROM are set).
-  "triggers": { "crons": ["30 4 * * *"] },
+  "triggers": { "crons": ["30 4 * * *", "*/5 * * * *"] },
 
   // Admin content (/admin): workshops & podcast, extra products, booking links and photos, in D1.
   // No id needed: wrangler creates the database on the first deploy and keeps it linked to this Worker.

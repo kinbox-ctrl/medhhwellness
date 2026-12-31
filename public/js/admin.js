@@ -62,3 +62,79 @@ document.querySelectorAll('[data-taxg]').forEach(g => {
   g.querySelectorAll('.taxtree input, .taxopts input').forEach(b => b.addEventListener('change', () => { auto.checked = false; sync(); }));
   auto.addEventListener('change', sync); sync();
 });
+
+// Classes: repeat (just this date / every week on chosen days until… / chosen dates), with a live count
+document.querySelectorAll('[data-sched]').forEach(box => {
+  const form = box.closest('form');
+  const start = form.querySelector('[name="starts_at"]');
+  const until = box.querySelector('[data-until]'), untilDate = box.querySelector('[data-until-date]');
+  const pick = box.querySelector('[data-date-pick]'), list = box.querySelector('[data-date-list]'), store = box.querySelector('[data-dates]');
+  const count = box.querySelector('[data-sched-count]');
+  const days = [...box.querySelectorAll('[name="days"]')];
+  let dates = [];
+  const DAY = 864e5, day = d => Date.parse(d + 'T00:00:00Z');
+  const fmt = t => new Date(t).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const mode = () => form.querySelector('[name="repeat_mode"]:checked')?.value || 'once';
+  const startDay = () => (start.value || '').slice(0, 10);
+  const render = () => {
+    list.innerHTML = '';
+    dates.forEach(d => {
+      const li = document.createElement('li');
+      li.innerHTML = `<span>${fmt(day(d))}</span><button type="button" aria-label="Remove ${fmt(day(d))}">×</button>`;
+      li.querySelector('button').onclick = () => { dates = dates.filter(x => x !== d); render(); };
+      list.append(li);
+    });
+    store.value = dates.join('\n');
+    update();
+  };
+  function update() {
+    const m = mode();
+    box.querySelectorAll('[data-part]').forEach(p => { p.hidden = p.dataset.part !== m; });
+    untilDate.hidden = until.value !== 'date';
+    untilDate.querySelector('input').required = m === 'weekly' && until.value === 'date';
+    const s = startDay();
+    let n = 0, last = '';
+    if (m === 'weekly' && s) {
+      const t0 = day(s);
+      let on = days.filter(d => d.checked).map(d => +d.value);
+      if (!on.length) on = [new Date(t0).getUTCDay()];
+      let end;
+      if (until.value === 'date') end = untilDate.querySelector('input').value ? day(untilDate.querySelector('input').value) : NaN;
+      else { const e = new Date(t0); e.setUTCMonth(e.getUTCMonth() + { '1m': 1, '3m': 3, '6m': 6, '1y': 12 }[until.value]); end = e.getTime() - DAY; }
+      for (let t = t0; t <= end; t += DAY) if (on.includes(new Date(t).getUTCDay())) { n++; last = fmt(t); }
+    } else if (m === 'dates' && s) { n = new Set([s, ...dates]).size; }
+    count.textContent = m === 'once' ? '' : !s ? 'Choose the first date and time above.' : m === 'weekly' && until.value === 'date' && !untilDate.querySelector('input').value ? 'Choose the last date.' : n ? `${n} class${n > 1 ? 'es' : ''}${last ? `, the last on ${last}` : ''}.` : 'No classes in that period.';
+  }
+  box.querySelector('[data-date-add]').onclick = () => {
+    const d = pick.value;
+    if (d && d !== startDay() && !dates.includes(d)) { dates.push(d); dates.sort(); render(); }
+    pick.value = '';
+  };
+  // the first date's weekday is ticked for "every week" until the admin picks days themselves
+  let touched = false;
+  days.forEach(d => d.addEventListener('change', () => { touched = true; update(); }));
+  const tickStart = () => { if (!touched && startDay()) { const wd = new Date(day(startDay())).getUTCDay(); days.forEach(d => { d.checked = +d.value === wd; }); } };
+  start.addEventListener('change', () => { tickStart(); update(); });
+  form.querySelectorAll('[name="repeat_mode"]').forEach(r => r.addEventListener('change', () => { tickStart(); update(); }));
+  [until, untilDate.querySelector('input')].forEach(x => x.addEventListener('change', update));
+  update();
+});
+
+// member pickers: search, count of chosen; per-class pickers are filled from one template when opened
+const wirePicker = root => {
+  const q = root.querySelector('[data-member-search]'), rows = [...root.querySelectorAll('[data-member-list] label')];
+  const n = root.querySelector('[data-member-count]');
+  q?.addEventListener('input', () => { const v = q.value.trim().toLowerCase(); rows.forEach(r => { r.hidden = v && !r.dataset.q.includes(v); }); });
+  const sync = () => { if (!n) return; const c = rows.filter(r => r.querySelector('input').checked).length; n.textContent = c ? `${c} member${c > 1 ? 's' : ''} chosen: booked into every class.` : 'Chosen members are booked into every class.'; };
+  rows.forEach(r => r.querySelector('input').addEventListener('change', sync));
+};
+document.querySelectorAll('.sched-people').forEach(wirePicker);
+document.querySelectorAll('[data-addm]').forEach(d => d.addEventListener('toggle', () => {
+  const slot = d.querySelector('[data-mpick-slot]'), tpl = document.getElementById('mpickTpl');
+  if (!d.open || slot.childElementCount || !tpl) return;
+  slot.append(tpl.content.cloneNode(true)); wirePicker(slot);
+}));
+document.querySelectorAll('[data-pay-mode]').forEach(sel => {
+  const help = sel.closest('fieldset')?.querySelector('[data-pay-help]');
+  sel.addEventListener('change', () => { if (help) help.textContent = sel.selectedOptions[0].dataset.help; });
+});

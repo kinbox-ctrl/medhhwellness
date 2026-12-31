@@ -25,7 +25,7 @@ const LOCALS = [
   'shopTax', 'taxCounts', 'curProduct', 'taxMeta', 'item', 'googleOn', 'banners', 'privReqs', 'PRIVATE_FOCUS', 'PRIVATE_LENGTHS', 'nowMs', 'privates', 'privNew', 'gcalOn', 'waTo', 'siteUrl', 'sessionPays', 'upi', 'upiLink', 'upiForm', 'payVerify', 'amt', 'fmtDate', 'fmtTime', 'mediaUrl', 'banner', 'upcoming', 'comingSoon', 'past', 'podcasts', 'w',
   'services', 'booking', 'next', 'MUKHI', 'mukhiProduct',
   // admin
-  'setup', 'login', 'msg', 'tab', 'items', 'adminProducts', 'settings', 'edit', 'categoryList', 'metals', 'staticCount',
+  'setup', 'login', 'msg', 'tab', 'memberPick', 'WEEKDAYS', 'PAY_MODES', 'openSeries', 'seriesMeta', 'items', 'adminProducts', 'settings', 'edit', 'categoryList', 'metals', 'staticCount',
   'orig', 'originals', 'productEdits', 'stats', 'remindEvery', 'payments', 'tarot', 'pageEdits', 'postEdits', 'pages', 'newPosts', 'siteFields',
   // tarot section, moving bar, recordings
   'tarotWorkshops', 'ticker', 'videoOf', 'clipsOf', 'pwChanged', 'recorded', 'program', 'programEdited',

@@ -455,7 +455,8 @@
       </div>
     </section>
 
-  <% } else if (tab === 'classes') { const e = edit; const up = slots.filter(x => x.upcoming), done = slots.filter(x => !x.upcoming).reverse(); %>
+  <% } else if (tab === 'classes') { const e = edit; const done = slots.filter(x => !x.upcoming).reverse();
+     const up = slots.filter(x => x.upcoming && (!x.series || x.series === openSeries || seriesMeta[x.series]?.first === x.id)); %>
     <% if (!razorpay || !mailOn) { %>
     <section class="card wide due">
       <h2>Two things to switch on</h2>
@@ -483,7 +484,41 @@
         <label class="check"><input type="checkbox" name="auto_meet" checked data-auto-meet> Create a Google Meet link automatically <small>(in <%= gcal.account.email || 'your Google Calendar' %>)</small></label>
         <% } %>
         <label data-meet-field<%= gcal.account && !(e && e.gcal_event_id) ? ' hidden' : '' %>>Google Meet link <small><%= e && e.gcal_event_id ? '(made by Google Calendar; date and time changes update the event)' : '(blank = the default link below)' %></small><input type="url" name="meet_link" value="<%= val(e, 'meet_link') %>" placeholder="https://meet.google.com/abc-defg-hij"<%= e && e.gcal_event_id ? ' readonly' : '' %>></label>
-        <% if (!e) { %><label>Repeat weekly <small>(number of weeks, 1 = just this one)</small><input type="number" name="repeat" min="1" max="26" value="1" class="short"></label><% } %>
+        <% if (!e) { %>
+        <fieldset class="sched" data-sched>
+          <legend>Repeat</legend>
+          <div class="sched-modes" role="radiogroup" aria-label="Repeat">
+            <label class="check"><input type="radio" name="repeat_mode" value="once" checked> Just this date</label>
+            <label class="check"><input type="radio" name="repeat_mode" value="weekly"> Every week</label>
+            <label class="check"><input type="radio" name="repeat_mode" value="dates"> Chosen dates</label>
+          </div>
+          <div class="sched-part" data-part="weekly" hidden>
+            <p class="small muted">On these days, at the time above, starting from the date above:</p>
+            <div class="sched-days"><% WEEKDAYS.forEach(([d, n]) => { %><label><input type="checkbox" name="days" value="<%= d %>"><span><%= n %></span></label><% }) %></div>
+            <div class="row">
+              <label>Until<select name="until" data-until><option value="1m">1 month</option><option value="3m" selected>3 months</option><option value="6m">6 months</option><option value="1y">1 year</option><option value="date">A date I choose</option></select></label>
+              <label data-until-date hidden>Last date<input type="date" name="until_date"></label>
+            </div>
+          </div>
+          <div class="sched-part" data-part="dates" hidden>
+            <p class="small muted">The date above is the first. Add the others; each class is at the same time.</p>
+            <div class="sched-add"><input type="date" data-date-pick aria-label="Another date"><button type="button" class="btn btn-small" data-date-add>Add date</button></div>
+            <ul class="sched-chips" data-date-list></ul>
+            <textarea name="dates" data-dates hidden></textarea>
+          </div>
+          <p class="sched-count small" data-sched-count aria-live="polite"></p>
+        </fieldset>
+        <fieldset class="sched-people">
+          <legend>Book members in <small>(optional)</small></legend>
+          <% if (!memberPick.length) { %><p class="small muted">No registered members yet.</p><% } else { %>
+          <input type="search" placeholder="Search by name or email" data-member-search aria-label="Search members">
+          <div class="mpick" data-member-list><% memberPick.forEach(m => { %><label class="check" data-q="<%= (m.name + ' ' + m.email).toLowerCase() %>"><input type="checkbox" name="members" value="<%= m.id %>"> <span><%= m.name %> <small><%= m.email %></small></span></label><% }) %></div>
+          <p class="small muted" data-member-count>Chosen members are booked into every class.</p>
+          <label>How they pay <small>(for paid classes)</small><select name="pay_mode" data-pay-mode><% PAY_MODES.forEach(([k, n, h]) => { %><option value="<%= k %>" data-help="<%= h[0].toUpperCase() + h.slice(1) %>."><%= n %></option><% }) %></select></label>
+          <p class="small muted" data-pay-help><%= PAY_MODES[0][2][0].toUpperCase() + PAY_MODES[0][2].slice(1) %>.</p>
+          <% } %>
+        </fieldset>
+        <% } else if (e.series) { %><p class="small muted">This class is part of a schedule. Changes here apply to this class only.</p><% } %>
         <label class="check"><input type="checkbox" name="published"<%= val(e, 'published', 1) ? ' checked' : '' %>> Open for booking</label>
         <div class="actions"><button class="btn"><%= e ? 'Save' : 'Add' %></button><% if (e) { %><a class="link" href="/admin?tab=classes">Cancel</a><% } %></div>
       </form>
@@ -491,10 +526,11 @@
         <h2>Coming up</h2>
         <% if (!up.length) { %><p class="empty">No sessions yet. Add one and it appears on members’ calendars.</p><% } %>
         <% up.forEach(x => { %>
-        <details class="slot"<%= x.bookings.length && up.indexOf(x) < 3 ? ' open' : '' %>>
+        <details class="slot" id="s<%= x.id %>"<%= x.bookings.length && up.indexOf(x) < 3 ? ' open' : '' %>>
           <summary>
-            <b><%= x.title %></b><%= x.published ? '' : ' <small class="muted">(hidden)</small>' %>
+            <b><%= x.title %></b><%- x.published ? '' : ' <small class="muted">(hidden)</small>' %>
             <small><%= when(x) %> · <%= x.minutes %> min · <%= x.price ? inr(x.price) : 'free' %> · <%= x.taken %>/<%= x.capacity %> booked<%= x.meet ? '' : ' · no Meet link' %></small>
+            <% const sm = x.series && seriesMeta[x.series]; if (sm && sm.n > 1 && openSeries !== x.series) { %><span class="ser-tag">Schedule: <%= sm.n %> classes until <%= fmtDate(sm.last, { day: 'numeric', month: 'short', year: 'numeric' }) %></span><% } %>
           </summary>
           <% if (x.meet) { %><p class="small">Meet: <a href="<%= x.meet %>" target="_blank" rel="noopener"><%= x.meet %></a><%= x.meet_link ? (x.gcal_event_id ? ' · on Google Calendar' : '') : ' (default)' %></p><% } else { %><p class="small warn-text">No Google Meet link yet: <%= gcal.account ? 'press “Make a Meet link” below' : 'edit the session or set a default below' %>, then email it.</p><% } %>
           <% if (x.bookings.length) { %>
@@ -508,14 +544,34 @@
           <% }) %>
           </ul>
           <% } else { %><p class="muted small">No bookings yet.</p><% } %>
+          <% if (memberPick.length) { %>
+          <details class="addm" data-addm>
+            <summary>Add members</summary>
+            <form method="post" action="/admin/slots/members">
+              <input type="hidden" name="id" value="<%= x.id %>">
+              <div data-mpick-slot></div>
+              <% if (x.series && seriesMeta[x.series]?.n > 1) { %>
+              <label class="check"><input type="radio" name="scope" value="series" checked> This class and the rest of its schedule</label>
+              <label class="check"><input type="radio" name="scope" value="one"> Only this class</label>
+              <% } %>
+              <% if (x.price) { %><label>How they pay<select name="pay_mode"><% PAY_MODES.forEach(([k, n]) => { %><option value="<%= k %>"><%= n %></option><% }) %></select></label><% } %>
+              <button class="btn btn-small">Book them in</button>
+            </form>
+          </details>
+          <% } %>
           <div class="actions">
             <a class="link" href="/admin?tab=classes&edit=<%= x.id %>">Edit</a>
+            <% if (x.series && seriesMeta[x.series]?.n > 1) { %>
+            <% if (openSeries === x.series) { %><a class="link" href="/admin?tab=classes">Show only the next class</a><% } else { %><a class="link" href="/admin?tab=classes&series=<%= x.series %>#s<%= x.id %>">Show all <%= seriesMeta[x.series].n %> classes</a><% } %>
+            <form method="post" action="/admin/series/delete" data-confirm="Delete this class and every later class in its schedule? Classes someone has paid for are hidden instead."><input type="hidden" name="id" value="<%= x.id %>"><button class="link danger">Delete from here on</button></form>
+            <% } %>
             <% if (gcal.account && !x.gcal_event_id) { %><form method="post" action="/admin/slots/meet"><input type="hidden" name="id" value="<%= x.id %>"><button class="link">Make a Meet link<%= x.meet_link ? ' on Google Calendar' : '' %></button></form><% } %>
             <% if (x.bookings.some(b => b.status === 'paid') && x.meet) { %><form method="post" action="/admin/slots/mail"><input type="hidden" name="id" value="<%= x.id %>"><button class="link">Email the Meet link to everyone booked</button></form><% } %>
             <form method="post" action="/admin/slots/delete" data-confirm="Delete “<%= x.title %>” on <%= when(x) %>?"><input type="hidden" name="id" value="<%= x.id %>"><button class="link danger">Delete</button></form>
           </div>
         </details>
         <% }) %>
+        <% if (memberPick.length) { %><template id="mpickTpl"><input type="search" placeholder="Search by name or email" data-member-search aria-label="Search members"><div class="mpick" data-member-list><% memberPick.forEach(m => { %><label class="check" data-q="<%= (m.name + ' ' + m.email).toLowerCase() %>"><input type="checkbox" name="members" value="<%= m.id %>"> <span><%= m.name %> <small><%= m.email %></small></span></label><% }) %></div></template><% } %>
         <% if (done.length) { %><h2 class="sub">Earlier</h2>
         <ul class="list"><% done.slice(0, 15).forEach(x => { %><li class="off"><span class="ph">✓</span><div><b><%= x.title %></b><small><%= when(x) %> · <%= x.bookings.filter(b => b.status === 'paid').length %> attended</small></div><span></span><span></span></li><% }) %></ul><% } %>
       </div>
@@ -681,6 +737,11 @@
   <% } else if (tab === 'settings') { %>
     <form class="card" method="post" action="/admin/settings">
       <h2>Site settings</h2>
+      <fieldset>
+        <legend>Shop</legend>
+        <label class="check"><input type="checkbox" name="shop_on"<%= settings.shop_on === '1' ? ' checked' : '' %>> Show the shop on the site</label>
+        <p class="muted small">When this is off, the Shop, the Shiva collection, product pages and the bag are hidden, and their links go to the home page. Your products stay saved under Products and Shop.</p>
+      </fieldset>
       <fieldset>
         <legend>Moving bar at the top</legend>
         <p class="muted small">Upcoming workshops scroll across the top of every page automatically. Add a message here to include it too, such as an offer or news.</p>

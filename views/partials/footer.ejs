@@ -27,8 +27,8 @@
       <h2>Explore</h2>
       <a href="/workshops/">Workshops and podcast</a>
       <a href="/corporate-workshops/">Corporate workshops</a>
-      <a href="/medhh-shop/">Shop</a>
-      <a href="/shiva/">Shiva collection</a>
+      <% if (config.shopOn) { %><a href="/medhh-shop/">Shop</a>
+      <a href="/shiva/">Shiva collection</a><% } %>
       <a href="/about-medhhyogshala/">About Medhh</a>
       <a href="/monicas-spiritual-journey/">Monica’s journey</a>
       <a href="/testimonials/">Testimonials</a>
@@ -52,7 +52,7 @@
 </a>
 <script src="/js/main.js" defer></script>
 <script src="/js/fx.js" defer></script>
-<script src="/js/cart.js" defer></script>
+<% if (config.shopOn) { %><script src="/js/cart.js" defer></script><% } %>
 <script src="/js/ambient.js" defer></script>
 <script src="/js/chat.js" defer></script>
 <%- locals.scripts || '' %>

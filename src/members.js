@@ -93,12 +93,16 @@ export async function ensureMembers(env) {
   // private one-to-one sessions are slots too, hidden from the calendar and booked for one member only
   const scols = (await env.DB.prepare('pragma table_info(slots)').all()).results.map(c => c.name);
   if (!scols.includes('private')) await env.DB.prepare('alter table slots add column private integer not null default 0').run();
+  // a schedule made in one go (every Monday…, or chosen dates) shares a series id; reminded = Medhh's 1-hour reminder went out
+  if (!scols.includes('series')) await env.DB.prepare("alter table slots add column series text not null default ''").run();
+  if (!scols.includes('reminded')) await env.DB.prepare('alter table slots add column reminded integer not null default 0').run();
   // "attend now, pay later": a confirmed booking can still owe its fee (rupees); 0 = nothing owed
   const bcols = (await env.DB.prepare('pragma table_info(bookings)').all()).results.map(c => c.name);
   if (!bcols.includes('due')) await env.DB.prepare('alter table bookings add column due integer not null default 0').run();
   // UPI QR payments: the member enters the transaction ID (UTR); pay_check = '' | pending | ok | rejected
   if (!bcols.includes('utr')) await env.DB.prepare('alter table bookings add column utr text').run();
   if (!bcols.includes('pay_check')) await env.DB.prepare("alter table bookings add column pay_check text not null default ''").run();
+  if (!bcols.includes('reminded')) await env.DB.prepare('alter table bookings add column reminded integer not null default 0').run();
   await env.DB.prepare('create unique index if not exists bookings_utr on bookings (utr) where utr is not null').run();
   ready = true;
 }
@@ -622,4 +626,48 @@ export async function handleAccount(req, env, ctx, url, page, settings) {
     }
   }
   return null;
+}
+
+/* ---------- the 1-hour reminder: the Meet link to each booked member, and the list of who is coming to Medhh ---------- */
+// slots.starts_at is always "YYYY-MM-DDTHH:MM:SS+05:30", so IST strings compare in order
+export const istStamp = ms => new Date(ms + 5.5 * 3600e3).toISOString().slice(0, 19) + '+05:30';
+export const REMIND_BEFORE_MIN = 60;
+
+export async function sendSessionReminders(env, settings = {}) {
+  await ensureMembers(env);
+  const now = Date.now();
+  const { results: due } = await env.DB.prepare(`select * from slots where starts_at > ? and starts_at <= ? order by starts_at`)
+    .bind(istStamp(now), istStamp(now + REMIND_BEFORE_MIN * 60_000)).all();
+  let members = 0, admin = 0;
+  for (const s of due) {
+    const { results: people } = await env.DB.prepare(`select b.id, b.reminded, b.due, m.name, m.email, m.phone from bookings b join members m on m.id = b.member_id
+      where b.slot_id = ? and b.status = 'paid' order by m.name`).bind(s.id).all();
+    if (!people.length) continue;
+    const meet = meetLinkFor(s, settings);
+    const at = `${fmtTime(s.starts_at)} today (${s.minutes} min)`;
+    for (const p of people.filter(p => !p.reminded)) {
+      // claim it first, so two runs never send the same reminder twice
+      const c = await env.DB.prepare('update bookings set reminded = 1 where id = ? and reminded = 0').bind(p.id).run();
+      if (!c.meta.changes) continue;
+      await sendMail(env, {
+        to: p.email, subject: `Starting in 1 hour: ${s.title}, ${fmtTime(s.starts_at)}`,
+        text: [`Namaste ${p.name} 🙏`, '', `A reminder that "${s.title}" starts at ${at}.`, '',
+          meet ? `Join on Google Meet: ${meet}` : 'Your Google Meet link will be on your My sessions page.', '',
+          'Please join a few minutes early, in a quiet space, with water nearby.', `Your sessions: ${config.siteUrl}/account`, '',
+          'With warmth,', 'Medhh Wellness', config.phone].join('\n'),
+      }).catch(() => {});
+      members++;
+    }
+    const c = await env.DB.prepare('update slots set reminded = 1 where id = ? and reminded = 0').bind(s.id).run();
+    if (!c.meta.changes) continue;
+    await sendMail(env, {
+      to: (settings.booking_email || '').trim() || config.email,
+      subject: `In 1 hour: ${s.title}, ${fmtTime(s.starts_at)} (${people.length} booked)`,
+      text: [`"${s.title}" starts at ${at}.`, '', meet ? `Google Meet: ${meet}` : 'There is no Google Meet link on this session yet. Add one in Admin → Classes & bookings.', '',
+        `Booked (${people.length}):`, ...people.map(p => `• ${p.name}${p.phone ? ', ' + p.phone : ''}${p.due ? ` (${inr(p.due)} to pay later)` : ''}`), '',
+        `${config.siteUrl}/admin?tab=classes`].join('\n'),
+    }).catch(() => {});
+    admin++;
+  }
+  return { members, admin };
 }

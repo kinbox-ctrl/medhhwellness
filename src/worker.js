@@ -11,7 +11,7 @@ import { markdown, excerpt } from './markdown.js';
 import { chatEnabled, cleanHistory, streamChat } from './chat.js';
 import { render } from './views.gen.js';
 import { sendDueReminders } from './payments.js';
-import { handleAccount, razorpayWebhook, sessionBanners } from './members.js';
+import { handleAccount, razorpayWebhook, sessionBanners, sendSessionReminders } from './members.js';
 
 const HELPERS = { config, wa, inr, markdown, excerpt, fmtDate, fmtTime, mediaUrl, videoOf, clipsOf };
 const bookings = settings => Object.fromEntries(SERVICES.map(s => [s.key, bookingFor(settings, s.key)]));
@@ -137,6 +137,8 @@ async function route(req, env, ctx, url) {
       featured: products.filter(p => p.image && p.priced && /bracelet/i.test(p.name)).slice(0, 2).concat(products.filter(p => p.image && p.cats.includes('wellness-self-care')).slice(0, 2)),
     });
   }
+  // shop switched off in /admin → Site settings: its pages go to the home page (302, so they come back when it is on)
+  if (!config.shopOn && (['medhh-shop', 'product', 'product-category'].includes(seg[0]) || ['/shop', '/shop-with-us', '/shiva', '/rudraksha'].includes(p))) return redirect('/', 302);
   // Old WordPress category pages: /product-category/crystals/tumbles-stones/ -> the shop filtered to it.
   if (seg[0] === 'product-category') {
     const slug = seg.slice(1).reverse().map(x => s.tax.bySlug.has(x) ? x : OLD_CATS[x]).find(Boolean);
@@ -186,7 +188,7 @@ async function route(req, env, ctx, url) {
     });
   }
   if (p === '/dosha-quiz') {
-    return page('dosha', { ...meta('Dosha Quiz: Discover your Ayurvedic constitution | Medhh', 'A 2-minute Ayurvedic quiz to discover whether Vata, Pitta or Kapha leads your constitution, with food, practice and crystal guidance.'), products: s.products });
+    return page('dosha', { ...meta('Dosha Quiz: Discover your Ayurvedic constitution | Medhh', 'A 2-minute Ayurvedic quiz to discover whether Vata, Pitta or Kapha leads your constitution, with food, practice and crystal guidance.'), products: config.shopOn ? s.products : [] });
   }
   if (p === '/blogs') {
     return page('journal', { ...meta('The Sacred Scroll: Medhh Journal', 'Writings on meditation, pranayama, chakras, Kundalini, nutrition and spiritual awakening.'), posts: s.posts });
@@ -198,7 +200,8 @@ async function route(req, env, ctx, url) {
       ...t.crystals.filter(x => has('crystals', x.slug)).map(x => `/medhh-shop/crystal/${x.slug}/`),
       ...t.INTENTIONS.map(x => `/medhh-shop/intention/${x.slug}/`), ...t.PURPOSES.map(x => `/medhh-shop/purpose/${x.slug}/`),
       ...t.ZODIAC.map(x => `/medhh-shop/zodiac/${x.slug}/`)];
-    const urls = ['/', '/services/', '/workshops/', '/medhh-shop/', ...shopUrls, '/shiva/', '/tarot/', '/blogs/', ...s.pages.map(p => `/${p.slug}/`), ...s.posts.map(p => `/${p.slug}/`), ...s.products.map(p => `/product/${p.slug}/`)];
+    const shop = config.shopOn ? ['/medhh-shop/', ...shopUrls, '/shiva/', ...s.products.map(p => `/product/${p.slug}/`)] : [];
+    const urls = ['/', '/services/', '/workshops/', '/tarot/', '/blogs/', ...shop, ...s.pages.map(p => `/${p.slug}/`), ...s.posts.map(p => `/${p.slug}/`)];
     return text(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${config.siteUrl}${u}</loc></url>`).join('')}</urlset>`, 'application/xml');
   }
   if (p === '/healthz') return json({ ok: true, source: s.source });
@@ -223,12 +226,14 @@ async function route(req, env, ctx, url) {
 }
 
 export default {
-  // daily (see "triggers" in wrangler.jsonc): email payment reminders that are due
+  // see "triggers" in wrangler.jsonc: daily, email payment reminders that are due;
+  // every 5 minutes, the 1-hour reminder with the Meet link for sessions about to start
   async scheduled(event, env, ctx) {
     configure(env);
     await ensureStore(env, ctx);
     applySettings(store().settings);
-    console.log('payment reminders', await sendDueReminders(env));
+    if (event.cron === '30 4 * * *') console.log('payment reminders', await sendDueReminders(env));
+    else console.log('session reminders', await sendSessionReminders(env, store().settings));
   },
   async fetch(req, env, ctx) {
     try {

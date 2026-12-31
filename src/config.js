@@ -41,5 +41,7 @@ export function applySettings(s = {}) {
   if (v('phone')) config.phone = v('phone');
   if (/^[^@\s]+@[^@\s]+$/.test(v('email'))) config.email = v('email');
   for (const k of ['instagram', 'youtube', 'facebook']) if (/^https?:\/\//.test(v(k))) config.social[k] = v(k);
+  // the shop (shop, product pages, Shiva collection, cart) shows only when switched on in /admin → Site settings
+  config.shopOn = s.shop_on === '1';
   config.announce = v('announce') ? { text: v('announce'), link: v('announce_link') } : null;
 }
