@@ -1,0 +1,53 @@
+<%# Admin → Payments: monthly-plan fees (one per member per month of a schedule). %>
+<% const mf = monthlyFees || { verify: [], pending: [], received: [], thisMonth: '', monthName: x => x };
+   if (mf.verify.length || mf.pending.length || mf.received.length) {
+   const sum = xs => xs.reduce((n, r) => n + r.amount, 0), due = mf.pending.filter(r => r.month <= mf.thisMonth), later = mf.pending.filter(r => r.month > mf.thisMonth); %>
+<section class="card wide spays" id="monthly">
+  <h2>Monthly fees</h2>
+  <p class="muted small">Members on a monthly plan pay one fee for each month their classes run in, by your QR from My sessions. Check each transaction ID under To verify.</p>
+  <div class="spays-sum">
+    <div class="spays-tot check"><b><%= inr(sum(mf.verify)) %></b><span>to verify, <%= mf.verify.length %> transaction ID<%= mf.verify.length === 1 ? '' : 's' %></span></div>
+    <div class="spays-tot warn"><b><%= inr(sum(due)) %></b><span>due now from <%= due.length %> month<%= due.length === 1 ? '' : 's' %><%= later.length ? `, ${inr(sum(later))} for later months` : '' %></span></div>
+    <div class="spays-tot ok"><b><%= inr(sum(mf.received)) %></b><span>received for <%= mf.received.length %> month<%= mf.received.length === 1 ? '' : 's' %></span></div>
+  </div>
+  <% if (mf.verify.length) { %>
+  <h3>To verify</h3>
+  <ul class="list tight spays-verify">
+  <% mf.verify.forEach(r => { %>
+    <li><span class="ph">?</span>
+      <div><b><%= r.name %></b> <code class="utr"><%= r.utr %></code><small><%= inr(r.amount) %> · <%= mf.monthName(r.month) %> · <%= r.title %></small></div>
+      <span class="bk-acts">
+        <form method="post" action="/admin/monthly"><input type="hidden" name="id" value="<%= r.id %>"><input type="hidden" name="act" value="ok"><button class="btn btn-small">Received</button></form>
+        <form method="post" action="/admin/monthly" data-confirm="No payment with <%= r.utr %>? <%= r.name %> will be asked to check the ID and enter it again."><input type="hidden" name="id" value="<%= r.id %>"><input type="hidden" name="act" value="no"><button class="link danger">Not received</button></form>
+      </span>
+    </li>
+  <% }) %>
+  </ul>
+  <% } %>
+  <h3>Pending</h3>
+  <% if (!mf.pending.length) { %><p class="empty">Nothing pending.</p><% } %>
+  <ul class="list tight">
+  <% mf.pending.forEach(r => { const now = r.month <= mf.thisMonth; %>
+    <li><span class="ph">₹</span>
+      <div><b><%= r.name %></b><small><%= mf.monthName(r.month) %> · <%= r.title %> · <%= inr(r.amount) %> · <%= now ? 'due' : 'not due yet' %><%= r.pay_check === 'rejected' ? ' · last ID not found' : '' %></small></div>
+      <span class="bk-acts">
+        <form method="post" action="/admin/monthly"><input type="hidden" name="id" value="<%= r.id %>"><input type="hidden" name="act" value="paid"><button class="link">Mark received</button></form>
+        <% if (now && r.phone) { %><a class="link" target="_blank" rel="noopener" href="<%= waTo(r.phone, `Namaste ${r.name} 🙏 A gentle reminder about your monthly fee of ${inr(r.amount)} for "${r.title}", ${mf.monthName(r.month)}. You can pay here: ${siteUrl}/account/monthly/${r.id}`) %>">Remind on WhatsApp</a><% } %>
+        <details class="mf-more"><summary class="link">Change</summary>
+          <form method="post" action="/admin/monthly" class="mf-amt"><input type="hidden" name="id" value="<%= r.id %>"><input type="hidden" name="act" value="amount"><input type="number" name="amount" min="1" value="<%= r.amount %>" aria-label="New amount"><button class="btn btn-small">Save</button></form>
+          <form method="post" action="/admin/monthly" data-confirm="Waive <%= r.name %>’s fee for <%= mf.monthName(r.month) %>?"><input type="hidden" name="id" value="<%= r.id %>"><input type="hidden" name="act" value="waive"><button class="link danger">Waive this month</button></form>
+        </details>
+      </span>
+    </li>
+  <% }) %>
+  </ul>
+  <% if (mf.received.length) { %>
+  <h3>Received</h3>
+  <ul class="list tight">
+  <% mf.received.slice(0, 60).forEach(r => { %>
+    <li><span class="ph">✓</span><div><b><%= r.name %></b><small><%= mf.monthName(r.month) %> · <%= r.title %> · <%= inr(r.amount) %> · <%= r.utr ? 'UPI ' + r.utr + ', verified' : 'marked by you' %></small></div><span></span><span></span></li>
+  <% }) %>
+  </ul>
+  <% } %>
+</section>
+<% } %>

@@ -516,6 +516,7 @@
           <p class="small muted" data-member-count>Chosen members are booked into every class.</p>
           <label>How they pay <small>(for paid classes)</small><select name="pay_mode" data-pay-mode><% PAY_MODES.forEach(([k, n, h]) => { %><option value="<%= k %>" data-help="<%= h[0].toUpperCase() + h.slice(1) %>."><%= n %></option><% }) %></select></label>
           <p class="small muted" data-pay-help><%= PAY_MODES[0][2][0].toUpperCase() + PAY_MODES[0][2].slice(1) %>.</p>
+          <label data-monthly-fee hidden>Monthly fee (₹) <small>(the same each month; change or waive a month later under Payments)</small><input type="number" name="monthly_fee" min="1" placeholder="2000"></label>
           <% } %>
         </fieldset>
         <% } else if (e.series) { %><p class="small muted">This class is part of a schedule. Changes here apply to this class only.</p><% } %>
@@ -537,7 +538,7 @@
           <ul class="list tight">
           <% x.bookings.forEach(b => { %>
             <li><span class="ph"><%= b.status === 'paid' && !b.due ? '✓' : b.due ? '₹' : '…' %></span>
-              <div><b><%= b.name %></b><small><%= b.email %><%= b.phone ? ' · ' + b.phone : '' %> · <%= b.due ? 'attending, ' + inr(b.due) + ' to pay later' : b.status === 'paid' ? (b.amount ? 'paid ' + inr(b.amount) : 'free') + (b.payment_id === 'manual' ? ' (marked by you)' : '') : 'awaiting payment' %></small></div>
+              <div><b><%= b.name %></b><small><%= b.email %><%= b.phone ? ' · ' + b.phone : '' %> · <%= b.payment_id === 'monthly' ? 'monthly plan' : b.due ? 'attending, ' + inr(b.due) + ' to pay later' : b.status === 'paid' ? (b.amount ? 'paid ' + inr(b.amount) : 'free') + (b.payment_id === 'manual' ? ' (marked by you)' : '') : 'awaiting payment' %></small></div>
               <% if (b.status !== 'paid' || b.due) { %><span class="bk-acts"><form method="post" action="/admin/bookings/status"><input type="hidden" name="id" value="<%= b.id %>"><input type="hidden" name="status" value="paid"><button class="link"><%= b.due ? 'Mark received' : 'Mark paid' %></button></form><% if (b.status !== 'paid') { %><form method="post" action="/admin/bookings/status" data-confirm="Let <%= b.name %> attend now and pay later? They get the Meet link straight away."><input type="hidden" name="id" value="<%= b.id %>"><input type="hidden" name="status" value="later"><button class="link">Pay later</button></form><% } %></span><% } else { %><span></span><% } %>
               <form method="post" action="/admin/bookings/status" data-confirm="Cancel <%= b.name %>’s booking?"><input type="hidden" name="id" value="<%= b.id %>"><input type="hidden" name="status" value="cancelled"><button class="link danger">Cancel</button></form>
             </li>
@@ -554,7 +555,8 @@
               <label class="check"><input type="radio" name="scope" value="series" checked> This class and the rest of its schedule</label>
               <label class="check"><input type="radio" name="scope" value="one"> Only this class</label>
               <% } %>
-              <% if (x.price) { %><label>How they pay<select name="pay_mode"><% PAY_MODES.forEach(([k, n]) => { %><option value="<%= k %>"><%= n %></option><% }) %></select></label><% } %>
+              <label>How they pay<select name="pay_mode" data-pay-mode><% PAY_MODES.filter(([k]) => x.price || k === 'paid' || k === 'monthly').forEach(([k, n]) => { %><option value="<%= k %>"><%= k === 'paid' && !x.price ? 'Free class' : n %></option><% }) %></select></label>
+              <label data-monthly-fee hidden>Monthly fee (₹)<input type="number" name="monthly_fee" min="1" placeholder="2000"></label>
               <button class="btn btn-small">Book them in</button>
             </form>
           </details>

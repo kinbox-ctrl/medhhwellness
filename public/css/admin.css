@@ -264,3 +264,9 @@ form.stack{display:grid;gap:10px;margin:16px 0}
 .addm summary{cursor:pointer;font-weight:600;color:#3e4929}
 .addm form{display:grid;gap:10px;margin-top:8px}
 .sched-part[hidden],.sched [hidden]{display:none}
+.mf-more{display:inline-block}
+.mf-more summary{list-style:none;cursor:pointer}
+.mf-more summary::-webkit-details-marker{display:none}
+.mf-more[open]{display:grid;gap:8px;padding:8px;border:1px solid var(--line);border-radius:10px;background:#fff;margin-top:6px}
+.mf-amt{display:flex;gap:6px;align-items:center}
+.mf-amt input{width:110px}

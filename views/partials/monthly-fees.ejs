@@ -1,0 +1,16 @@
+<%# My sessions: monthly fees for classes Medhh booked on a monthly plan. Locals: fees, monthName, thisMonth %>
+<% const fs = fees || []; if (fs.length) { const due = fs.filter(f => f.status === 'pending' && f.month <= thisMonth); %>
+<div class="ac-monthly" id="monthly">
+  <h3 class="ac-h3">Monthly fees</h3>
+  <% if (due.length) { %><p class="ac-flash ac-owed-note">Please pay <%= due.length === 1 ? 'your monthly fee' : due.length + ' monthly fees' %>: <%= inr(due.reduce((n, f) => n + f.amount, 0)) %> in all.</p><% } %>
+  <ul class="ac-fees">
+  <% fs.forEach(f => { const st = f.status === 'paid' ? (f.pay_check === 'pending' ? 'being checked' : 'paid') : f.month <= thisMonth ? 'due' : 'from 1 ' + monthName(f.month).split(' ')[0]; %>
+    <li class="<%= f.status === 'paid' ? 'paid' : f.month <= thisMonth ? 'due' : '' %>">
+      <span><b><%= monthName(f.month) %></b><small><%= f.title %></small></span>
+      <span class="ac-fee-amt"><%= inr(f.amount) %><small><%= st %></small></span>
+      <% if (f.status !== 'paid') { %><a class="btn btn-small <%= f.month <= thisMonth ? 'btn-solid' : 'btn-ghost' %>" href="/account/monthly/<%= f.id %>">Pay</a><% } else { %><a class="link small" href="/account/monthly/<%= f.id %>">View</a><% } %>
+    </li>
+  <% }) %>
+  </ul>
+</div>
+<% } %>

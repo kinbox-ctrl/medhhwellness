@@ -135,6 +135,13 @@ document.querySelectorAll('[data-addm]').forEach(d => d.addEventListener('toggle
   slot.append(tpl.content.cloneNode(true)); wirePicker(slot);
 }));
 document.querySelectorAll('[data-pay-mode]').forEach(sel => {
-  const help = sel.closest('fieldset')?.querySelector('[data-pay-help]');
-  sel.addEventListener('change', () => { if (help) help.textContent = sel.selectedOptions[0].dataset.help; });
+  const box = sel.closest('fieldset') || sel.closest('form');
+  const help = box.querySelector('[data-pay-help]'), fee = box.querySelector('[data-monthly-fee]');
+  const sync = () => {
+    if (help && sel.selectedOptions[0].dataset.help) help.textContent = sel.selectedOptions[0].dataset.help;
+    if (fee) { fee.hidden = sel.value !== 'monthly'; fee.querySelector('input').required = sel.value === 'monthly' && !!box.querySelector('[name="members"]:checked'); }
+  };
+  sel.addEventListener('change', sync);
+  box.addEventListener('change', e => { if (e.target.name === 'members') sync(); });
+  sync();
 });

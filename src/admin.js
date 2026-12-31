@@ -7,7 +7,7 @@ import { METALS, enrich } from './catalog.js';
 import { buildTaxonomy, taxSlug } from './taxonomy.js';
 import { ensureSchema, invalidate, SERVICES, mediaUrl, groupWorkshops, toProduct, fmtDate, fmtTime } from './dynamic.js';
 import { ensureStore, store, originals } from './store.js';
-import { SITE_FIELDS, inr, config } from './config.js';
+import { SITE_FIELDS, inr, config, wa } from './config.js';
 import { DEFAULT_TAROT, tarotFrom, TAROT_PROGRAM, programFrom, lines, paras, pairs } from './tarot.js';
 import { isDue, nextReminder, reminderText, waTo, REMIND_EVERY_DAYS } from './payments.js';
 import { ensureMembers, slotsWithSeats, confirmBooking, sendBookingMails, syncGuest, resetLink, FORM_FIELDS, WAIVER, ageFrom, ddmmyyyy, istDay, meetLinkFor, PRIVATE_LENGTHS, upiInfo } from './members.js';
@@ -153,16 +153,21 @@ function scheduleFrom(f) {
 }
 const chunks = (xs, n) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
 export const PAY_MODES = [
-  ['paid', 'Already paid', 'e.g. a monthly fee paid to you directly; nothing shows as owed'],
+  ['paid', 'Already paid', 'e.g. paid to you directly; nothing shows as owed'],
+  ['monthly', 'Pay monthly', 'one fee for each month their classes run in; they pay it by your QR from My sessions, and it shows under Payments → Monthly fees'],
   ['later', 'Attend now, pay later', 'each class’s fee shows as pending under Payments until it is paid'],
   ['pay', 'They pay for each class', 'each class waits on their My sessions page until they pay; the Meet link shows once paid'],
 ];
-// Book members into sessions (skipping ones they already hold, and full ones). One email per member, not one per class.
-async function addMembers(env, slotIds, memberIds, mode, settings) {
+const payModeOf = f => PAY_MODES.some(([k]) => k === str(f, 'pay_mode')) ? str(f, 'pay_mode') : 'paid';
+const monthOf = iso => istDay(iso).slice(0, 7);
+const monthLabel = ym => new Date(ym + '-01T00:00:00Z').toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+// Book members into sessions (skipping ones they already hold, and full ones), then send each member ONE email:
+// their dates, what it costs, and (if anything is unpaid) how to pay: Medhh's QR / UPI ID, or the card gateway once it is on.
+async function addMembers(env, slotIds, memberIds, mode, settings, monthlyFee = 0) {
   const out = { added: 0, full: 0, already: 0, people: [] };
   memberIds = [...new Set(memberIds)].filter(Boolean).slice(0, 90);
   if (!memberIds.length || !slotIds.length) return out;
-  const people = (await env.DB.prepare(`select id, name, email from members where status = 'active' and id in (${memberIds.map(() => '?')})`).bind(...memberIds).all()).results;
+  const people = (await env.DB.prepare(`select id, name, email, phone from members where status = 'active' and id in (${memberIds.map(() => '?')})`).bind(...memberIds).all()).results;
   if (!people.length) return out;
   let slots = [];
   for (const c of chunks(slotIds, 90)) slots.push(...await slotsWithSeats(env, `where s.id in (${c.map(() => '?')})`, ...c));
@@ -172,41 +177,76 @@ async function addMembers(env, slotIds, memberIds, mode, settings) {
     const { results } = await env.DB.prepare(`select slot_id, member_id from bookings where status != 'cancelled' and slot_id in (${c.map(() => '?')})`).bind(...c).all();
     results.forEach(b => have.add(`${b.slot_id}:${b.member_id}`));
   }
-  const ins = [], per = {};
+  const ins = [], who = [], per = {};
   for (const s of slots) {
     let left = s.left;
     for (const m of people) {
       if (have.has(`${s.id}:${m.id}`)) { out.already++; continue; }
       if (left <= 0) { out.full++; continue; }
       left--;
-      const free = !s.price;
-      const st = free || mode !== 'pay' ? 'paid' : 'pending';
-      ins.push(env.DB.prepare(`insert into bookings (slot_id, member_id, status, amount, due, hold_until, payment_id, paid_at) values (?, ?, ?, ?, ?, ?, ?, ${st === 'paid' && (free || mode === 'paid') ? "datetime('now')" : 'null'})`)
-        .bind(s.id, m.id, st, s.price, !free && mode === 'later' ? s.price : 0, st === 'pending' ? Date.parse(s.starts_at) : 0, !free && mode === 'paid' ? 'manual' : ''));
-      (per[m.id] ||= []).push(s);
+      // monthly: attending, the money is the month's fee; otherwise a free class is simply booked
+      const kind = mode === 'monthly' ? 'monthly' : !s.price ? 'free' : mode;
+      const st = kind === 'pay' ? 'pending' : 'paid';
+      ins.push(env.DB.prepare(`insert into bookings (slot_id, member_id, status, amount, due, hold_until, payment_id, paid_at) values (?, ?, ?, ?, ?, ?, ?, ${kind === 'paid' || kind === 'free' ? "datetime('now')" : 'null'})`)
+        .bind(s.id, m.id, st, kind === 'monthly' ? 0 : s.price, kind === 'later' ? s.price : 0, st === 'pending' ? Date.parse(s.starts_at) : 0, kind === 'paid' ? 'manual' : kind === 'monthly' ? 'monthly' : ''));
+      who.push({ m, s, kind });
     }
   }
-  for (const c of chunks(ins, 200)) await env.DB.batch(c);
+  const ids = [];
+  for (const c of chunks(ins, 200)) (await env.DB.batch(c)).forEach(r => ids.push(r.meta.last_row_id));
+  who.forEach((w, i) => { w.id = ids[i]; (per[w.m.id] ||= []).push(w); });
   out.added = ins.length;
   out.people = people.filter(m => per[m.id]);
-  // Google Calendar guest (the series' Meet event), and one email each with the dates and the Meet link
+  // monthly plan: one fee per member per calendar month of the schedule (a month already there is kept)
+  const feeIds = {};
+  if (mode === 'monthly' && monthlyFee > 0) {
+    const rows = [];
+    for (const m of out.people) for (const ym of [...new Set(per[m.id].map(w => monthOf(w.s.starts_at)))])
+      rows.push([m.id, per[m.id][0].s.series || 's' + per[m.id][0].s.id, per[m.id][0].s.title, ym]);
+    for (const c of chunks(rows, 100)) await env.DB.batch(c.map(r => env.DB.prepare('insert or ignore into monthly_fees (member_id, series, title, month, amount) values (?, ?, ?, ?, ?)').bind(...r, monthlyFee)));
+    for (const m of out.people) {
+      const ser = per[m.id][0].s.series || 's' + per[m.id][0].s.id;
+      feeIds[m.id] = (await env.DB.prepare("select * from monthly_fees where member_id = ? and series = ? order by month").bind(m.id, ser).all()).results;
+    }
+  }
+  // Google Calendar guest (the series' Meet event)
   const google = settings.gcal_invite !== '0' && await gcalAccount(env).catch(() => null);
   let guestCalls = 0;
   for (const m of out.people) {
-    const mine = per[m.id];
-    if (google && mode !== 'pay') for (const s of mine.filter(s => s.gcal_event_id)) {
+    if (google && mode !== 'pay') for (const w of per[m.id].filter(w => w.s.gcal_event_id)) {
       if (guestCalls++ >= 20) break;
-      await setGuest(env, s, m, true).catch(e => console.error('gcal guest', e.message));
+      await setGuest(env, w.s, m, true).catch(e => console.error('gcal guest', e.message));
     }
-    if (!mailReady(env)) continue;
-    const first = mine[0], meet = meetLinkFor(first, settings), price = first.price;
-    const dates = mine.slice(0, 14).map(s => `• ${fmtDate(s.starts_at, { weekday: 'short', day: 'numeric', month: 'short' })}, ${fmtTime(s.starts_at)}`);
-    await sendMail(env, { to: m.email, subject: `You're booked: ${first.title} (${mine.length} class${mine.length > 1 ? 'es' : ''})`,
-      text: [`Namaste ${m.name} 🙏`, '', `Medhh has booked you into ${mine.length} class${mine.length > 1 ? 'es' : ''} of "${first.title}" (${first.minutes} min each):`, '',
-        ...dates, mine.length > 14 ? `…and ${mine.length - 14} more` : '', '',
-        !price ? '' : mode === 'paid' ? 'Your fee is already settled.' : mode === 'later' ? `The fee of ${inr(price)} per class can be paid after each class, from your account.` : `Please pay ${inr(price)} for each class from your account; the Google Meet link shows there once it is paid.`,
-        mode !== 'pay' || !price ? (meet ? `Google Meet: ${meet}` : 'Your Google Meet link will be on your My sessions page.') : '',
-        'You also get a reminder with the link 1 hour before each class.', `Your sessions: ${config.siteUrl}/account`, '', 'With warmth,', 'Medhh Wellness'].filter((l, i, a) => l || a[i - 1]).join('\n') }).catch(() => {});
+  }
+  // the email
+  const upi = upiInfo(settings), card = !!(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET), site = config.siteUrl;
+  for (const m of out.people) {
+    const mine = per[m.id], first = mine[0].s, n = mine.length, meet = meetLinkFor(first, settings);
+    const sameTime = mine.every(w => fmtTime(w.s.starts_at) === fmtTime(first.starts_at));
+    const dates = mine.slice(0, 20).map(w => `• ${fmtDate(w.s.starts_at, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}${sameTime ? '' : ', ' + fmtTime(w.s.starts_at)}`);
+    const priced = mine.filter(w => w.kind !== 'free'), total = priced.reduce((t, w) => t + w.s.price, 0);
+    const fees = feeIds[m.id] || [], unpaidFees = fees.filter(f => f.status !== 'paid');
+    let money = [], payLink = '';
+    if (mode === 'monthly') {
+      money = [`Fee: ${inr(monthlyFee)} per month, for ${fees.map(f => monthLabel(f.month)).join(', ')}${fees.length > 1 ? ` (${inr(fees.reduce((t, f) => t + f.amount, 0))} in all)` : ''}.`,
+        'Pay each month’s fee from your My sessions page, under Monthly fees. You can join your classes meanwhile.'];
+      if (unpaidFees[0]) payLink = `${site}/account/monthly/${unpaidFees[0].id}`;
+    } else if (!priced.length) money = [n > 1 ? 'These classes are free.' : 'This class is free.'];
+    else if (mode === 'paid') money = [`Fee: ${inr(total)}${n > 1 ? ` for all ${n} classes` : ''}, already settled with Medhh. Thank you.`];
+    else if (mode === 'later') { money = [`Fee: ${inr(first.price)} per class${n > 1 ? ` (${inr(total)} for all ${n})` : ''}. You can join first and pay after each class, from your My sessions page.`]; payLink = `${site}/account/booking/${mine[0].id}`; }
+    else { money = [`Fee: ${inr(first.price)} per class${n > 1 ? ` (${inr(total)} for all ${n})` : ''}. Please pay before each class to confirm your place; the Google Meet link appears as soon as it is paid.`]; payLink = `${site}/account/booking/${mine[0].id}`; }
+    const how = !payLink ? [] : upi ? ['', 'How to pay:',
+        upi.qr ? `1. Scan Medhh’s UPI QR code with any UPI app (Google Pay, PhonePe, Paytm): ${site}${upi.qr}` : '', upi.id ? `${upi.qr ? '   or pay' : '1. Pay'} to the UPI ID ${upi.id}${upi.name ? ` (${upi.name})` : ''}` : '',
+        `2. Enter the 12-digit transaction ID (UTR) on your pay page: ${payLink}`]
+      : card ? ['', `Pay online (cards, UPI, net banking): ${payLink}`]
+      : ['', `To pay, message Medhh on WhatsApp and we will share the payment details: ${wa(`Namaste Medhh 🙏 I would like to pay for "${first.title}" (${m.email}).`)}`];
+    await sendMail(env, { to: m.email, subject: `You're booked: ${first.title} (${n} class${n > 1 ? 'es' : ''})`,
+      text: [`Namaste ${m.name} 🙏`, '', `Medhh has booked you into ${n} class${n > 1 ? 'es' : ''} of "${first.title}" (${first.minutes} min${sameTime ? `, at ${fmtTime(first.starts_at)}` : ''}):`, '',
+        ...dates, n > 20 ? `…and ${n - 20} more, all listed on your My sessions page` : '', '',
+        ...money, ...(how.length ? ['', ...how.filter(Boolean)] : []), '',
+        mode === 'pay' && priced.length ? '' : meet ? `Join on Google Meet: ${meet}` : 'Your Google Meet link will be on your My sessions page.',
+        'You will also get a reminder with the link 1 hour before each class.', `Your sessions: ${site}/account`, '', 'With warmth,', 'Medhh Wellness', config.phone]
+        .filter((l, i, a) => l || a[i - 1]).join('\n') }).catch(() => {});
   }
   return out;
 }
@@ -300,7 +340,7 @@ export async function handleAdmin(req, env, ctx, url, page) {
       all('select * from payments order by status desc, created_at desc'),
       env.DB.prepare("select count(*) as n from private_requests where status = 'new'").first().then(r => r.n),
     ]);
-    const payVerify = (await env.DB.prepare("select count(*) as n from bookings where pay_check = 'pending' and status = 'paid'").first()).n;
+    const payVerify = (await env.DB.prepare("select (select count(*) from bookings where pay_check = 'pending' and status = 'paid') + (select count(*) from monthly_fees where pay_check = 'pending' and status = 'paid') as n").first()).n;
     const editMap = kind => Object.fromEntries(edits.filter(e => e.kind === kind).map(e => [e.ref, JSON.parse(e.data)]));
     const o = originals();
     const data = {
@@ -318,6 +358,9 @@ export async function handleAdmin(req, env, ctx, url, page) {
       const st0 = store().settings;
       data.upiForm = { id: st0.upi_id || '', name: st0.upi_name || '', qr: st0.upi_qr ? mediaUrl(st0.upi_qr) : '', on: !!upiInfo(st0) };
       data.waTo = waTo; data.siteUrl = config.siteUrl;
+      const mf = await all(`select f.*, m.name, m.email, m.phone from monthly_fees f join members m on m.id = f.member_id order by f.month, m.name collate nocase`);
+      data.monthlyFees = { verify: mf.filter(r => r.status === 'paid' && r.pay_check === 'pending'), pending: mf.filter(r => r.status === 'pending'),
+        received: mf.filter(r => r.status === 'paid' && r.pay_check !== 'pending').reverse(), thisMonth: istDay(new Date().toISOString()).slice(0, 7), monthName: monthLabel };
     }
     if (tab === 'private') {
       data.privates = await all(`select r.*, m.name, m.email, m.phone, b.status as bstatus, b.amount, b.due, b.hold_until, s.starts_at as s_start, s.minutes as s_min, s.meet_link
@@ -458,8 +501,9 @@ export async function handleAdmin(req, env, ctx, url, page) {
       const sch = scheduleFrom(f);
       if (sch.error) return back(back2, sch.error);
       const memberIds = f.getAll('members').map(Number);
-      const payMode = PAY_MODES.some(([k]) => k === str(f, 'pay_mode')) ? str(f, 'pay_mode') : 'paid';
+      const payMode = payModeOf(f), monthlyFee = int(f, 'monthly_fee');
       const picked = [...new Set(memberIds)].filter(Boolean).length;
+      if (picked && payMode === 'monthly' && !monthlyFee) return back(back2, 'Enter the monthly fee for members on the monthly plan.');
       if (picked > row.capacity) return back(back2, `You chose ${picked} members but there ${row.capacity === 1 ? "is only 1 place" : `are only ${row.capacity} places`}. Raise the places first.`);
       const series = sch.list.length > 1 ? crypto.randomUUID().slice(0, 8) : '';
       const rows = sch.list.map(at => ({ ...row, starts_at: at, series }));
@@ -476,7 +520,7 @@ export async function handleAdmin(req, env, ctx, url, page) {
           note = ' One Google Meet link was made for the whole schedule.';
         } catch (e) { note = ` The Google Meet link could not be made: ${e.message}`; }
       }
-      const added = await addMembers(env, ids, memberIds, payMode, (await ensureStore(env, ctx, { fresh: true })).settings);
+      const added = await addMembers(env, ids, memberIds, payMode, (await ensureStore(env, ctx, { fresh: true })).settings, monthlyFee);
       return done('classes', (rows.length > 1 ? `Added ${rows.length} classes of "${row.title}", ${sch.label}.` : `Added "${row.title}".`) + note + addedNote(added));
     }
     /* private one-to-one requests: accept with a time and fee (the member then pays, and gets the Meet link), or decline */
@@ -537,10 +581,11 @@ export async function handleAdmin(req, env, ctx, url, page) {
       if (!x) return done('classes', 'Session not found.');
       const ids = x.series && f.get('scope') === 'series'
         ? (await env.DB.prepare('select id from slots where series = ? and starts_at >= ?').bind(x.series, x.starts_at).all()).results.map(r => r.id) : [x.id];
-      const payMode = PAY_MODES.some(([k]) => k === str(f, 'pay_mode')) ? str(f, 'pay_mode') : 'paid';
+      const payMode = payModeOf(f), monthlyFee = int(f, 'monthly_fee');
       const memberIds = f.getAll('members').map(Number).filter(Boolean);
       if (!memberIds.length) return done('classes', 'Choose at least one member to add.');
-      const r = await addMembers(env, ids, memberIds, payMode, (await ensureStore(env, ctx, { fresh: true })).settings);
+      if (payMode === 'monthly' && !monthlyFee) return done('classes', 'Enter the monthly fee for the monthly plan.');
+      const r = await addMembers(env, ids, memberIds, payMode, (await ensureStore(env, ctx, { fresh: true })).settings, monthlyFee);
       return done('classes', (r.people.length ? `Done.` : 'Nothing changed.') + addedNote(r));
     }
     /* delete this class and the rest of its schedule (classes someone has actually paid for are hidden instead) */
@@ -557,6 +602,8 @@ export async function handleAdmin(req, env, ctx, url, page) {
         env.DB.prepare(`delete from bookings where slot_id in (${c.map(() => '?')})`).bind(...c),
         env.DB.prepare(`delete from slots where id in (${c.map(() => '?')})`).bind(...c)]);
       for (const c of chunks(keep.map(s => s.id), 90)) await env.DB.prepare(`update slots set published = 0 where id in (${c.map(() => '?')})`).bind(...c).run();
+      await env.DB.prepare(`delete from monthly_fees where series = ? and status = 'pending' and month not in
+        (select distinct substr(starts_at, 1, 7) from slots where series = ? and published = 1)`).bind(x.series, x.series).run();
       return done('classes', `Deleted ${drop.length} class${drop.length === 1 ? '' : 'es'} from the schedule.${keep.length ? ` ${keep.length} with paid bookings ${keep.length > 1 ? 'were' : 'was'} hidden instead; contact those people about refunds.` : ''}`);
     }
     if (path === '/admin/slots/delete') {
@@ -635,6 +682,24 @@ export async function handleAdmin(req, env, ctx, url, page) {
       await env.DB.batch(Object.entries({ upi_id: id, upi_name: name, upi_qr: qr }).map(([k, v]) =>
         env.DB.prepare('insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value').bind(k, v)));
       return done('payments', id || qr ? 'QR payment details saved. Members now see your QR when they pay.' : 'QR payment details cleared.');
+    }
+    /* monthly fees: check a transaction ID, mark received, change the amount, or waive a month */
+    if (path === '/admin/monthly') {
+      const id = int(f, 'id'), act = str(f, 'act');
+      const r = await env.DB.prepare('select f.*, m.name, m.email from monthly_fees f join members m on m.id = f.member_id where f.id = ?').bind(id).first();
+      if (!r) return done('payments', 'That monthly fee was not found.');
+      const label = `${r.name}, ${monthLabel(r.month)}`;
+      if (act === 'ok') { await env.DB.prepare("update monthly_fees set pay_check = 'ok' where id = ?").bind(id).run(); return done('payments', `Monthly fee verified: ${label}.`); }
+      if (act === 'no') {
+        await env.DB.prepare("update monthly_fees set status = 'pending', pay_check = 'rejected', payment_id = ?, utr = null, paid_at = null where id = ?").bind('rejected ' + (r.utr || ''), id).run();
+        if (mailReady(env)) await sendMail(env, { to: r.email, subject: `Your monthly fee for ${monthLabel(r.month)}: please check the transaction ID`,
+          text: [`Namaste ${r.name} 🙏`, '', `We couldn't find a payment with the transaction ID ${r.utr} for your ${monthLabel(r.month)} fee (${inr(r.amount)}, "${r.title}").`,
+            `Please check the number in your payment app and enter it again here: ${config.siteUrl}/account/monthly/${id}`, '', 'With warmth,', 'Medhh Wellness'].join('\n') }).catch(() => {});
+        return done('payments', `Sent back to ${r.name}: they are asked to check the transaction ID and enter it again.`);
+      }
+      if (act === 'paid') { await env.DB.prepare("update monthly_fees set status = 'paid', pay_check = 'ok', payment_id = 'manual', paid_at = datetime('now') where id = ?").bind(id).run(); return done('payments', `Monthly fee marked received: ${label}.`); }
+      if (act === 'amount') { const a = int(f, 'amount'); if (!a) return done('payments', 'Enter an amount above 0, or use Waive.'); await env.DB.prepare("update monthly_fees set amount = ? where id = ? and status = 'pending'").bind(a, id).run(); return done('payments', `${label} is now ${inr(a)}.`); }
+      if (act === 'waive') { await env.DB.prepare("delete from monthly_fees where id = ? and status = 'pending'").bind(id).run(); return done('payments', `Waived: ${label}.`); }
     }
     /* a member's UPI transaction ID: confirm it arrived, or send it back */
     if (path === '/admin/bookings/utr') {

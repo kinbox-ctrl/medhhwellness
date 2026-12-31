@@ -103,6 +103,25 @@ export async function ensureMembers(env) {
   if (!bcols.includes('utr')) await env.DB.prepare('alter table bookings add column utr text').run();
   if (!bcols.includes('pay_check')) await env.DB.prepare("alter table bookings add column pay_check text not null default ''").run();
   if (!bcols.includes('reminded')) await env.DB.prepare('alter table bookings add column reminded integer not null default 0').run();
+  // "Pay monthly": one fee per calendar month (IST) for a member's classes in a schedule; their bookings carry payment_id 'monthly'
+  await env.DB.batch([
+    env.DB.prepare(`create table if not exists monthly_fees (
+      id integer primary key autoincrement,
+      member_id integer not null,
+      series text not null,                 -- the schedule's series id, or 's<slot id>' for a single class
+      title text not null,
+      month text not null,                  -- YYYY-MM
+      amount integer not null,
+      status text not null default 'pending', -- pending | paid
+      utr text,
+      pay_check text not null default '',   -- '' | pending | ok | rejected
+      payment_id text not null default '',
+      paid_at text,
+      created_at text not null default (datetime('now'))
+    )`),
+    env.DB.prepare('create unique index if not exists monthly_fees_one on monthly_fees (member_id, series, month)'),
+    env.DB.prepare('create unique index if not exists monthly_fees_utr on monthly_fees (utr) where utr is not null'),
+  ]);
   await env.DB.prepare('create unique index if not exists bookings_utr on bookings (utr) where utr is not null').run();
   ready = true;
 }
@@ -262,6 +281,13 @@ export function upiInfo(settings = {}) {
 }
 export const upiLink = (upi, amount, note) => !upi?.id ? '' :
   `upi://pay?pa=${encodeURIComponent(upi.id).replace("%40", "@")}&pn=${encodeURIComponent(upi.name)}&am=${amount}&cu=INR&tn=${encodeURIComponent(note.slice(0, 50))}`;
+export const monthName = ym => new Date(ym + '-01T00:00:00Z').toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+// a UPI transaction ID can be used once, across session bookings and monthly fees
+export async function utrTaken(env, utr, { booking = 0, fee = 0 } = {}) {
+  const a = await env.DB.prepare('select id from bookings where utr = ? and id != ?').bind(utr, booking).first();
+  const b = await env.DB.prepare('select id from monthly_fees where utr = ? and id != ?').bind(utr, fee).first();
+  return !!(a || b);
+}
 export const cleanUtr = v => String(v || '').replace(/[\s-]/g, '').toUpperCase();
 
 export async function syncGuest(env, bookingId, settings = {}, add = true) {
@@ -493,7 +519,9 @@ export async function handleAccount(req, env, ctx, url, page, settings) {
     const { results: privReqs } = await env.DB.prepare(`select r.*, b.status as bstatus, b.amount, b.due, b.hold_until, s.starts_at as s_start, s.minutes as s_min
       from private_requests r left join bookings b on b.id = r.booking_id left join slots s on s.id = r.slot_id
       where r.member_id = ? and r.status != 'withdrawn' order by r.id desc limit 8`).bind(me.id).all();
-    return view({ banners, mediaUrl, privReqs, PRIVATE_FOCUS, PRIVATE_LENGTHS, nowMs: Date.now(),
+    const { results: fees } = await env.DB.prepare(`select * from monthly_fees where member_id = ? and (status = 'pending' or month >= ?) order by month, title`)
+      .bind(me.id, new Date(Date.now() + IST - 62 * 86_400_000).toISOString().slice(0, 7)).all();
+    return view({ banners, mediaUrl, privReqs, PRIVATE_FOCUS, PRIVATE_LENGTHS, nowMs: Date.now(), fees, monthName, thisMonth: today.slice(0, 7),
       mode: 'dashboard', me, today, month, prev: new Date(Date.UTC(y, mo - 2, 1)).toISOString().slice(0, 7), next, first,
       monthSlots, day, daySlots: day ? monthSlots.filter(s => istDay(s.starts_at) === day) : [], soon, bookedIds: [...bookedIds],
       upcomingMine, pastMine, meetLinkFor: s => meetLinkFor(s, settings), istDay, fmtDate, fmtTime,
@@ -550,6 +578,26 @@ export async function handleAccount(req, env, ctx, url, page, settings) {
     return go(`/account/booking/${id}`);
   }
 
+  /* --- a monthly fee: pay by QR, confirm with the transaction ID --- */
+  if ((m = path.match(/^\/account\/monthly\/(\d+)(?:\/(utr))?$/))) {
+    const fee = await env.DB.prepare('select * from monthly_fees where id = ? and member_id = ?').bind(+m[1], me.id).first();
+    if (!fee) return go('/account', 'Monthly fee not found.');
+    if (!m[2] && req.method === 'GET') return view({ mode: 'monthly', me, fee, monthName, fmtDate, fmtTime });
+    if (req.method !== 'POST' || m[2] !== 'utr') return null;
+    const back = `/account/monthly/${fee.id}`;
+    if (fee.status === 'paid') return go(back);
+    if (!upiInfo(settings)) return go(back, 'QR payment is not set up yet. Please message us on WhatsApp.');
+    const utr = cleanUtr((await req.formData()).get('utr'));
+    if (!/^[A-Z0-9]{10,35}$/.test(utr)) return go(back, 'Please enter the transaction ID from your payment app: the 12-digit UPI reference number (UTR).');
+    if (await utrTaken(env, utr, { fee: fee.id })) return go(back, 'That transaction ID has already been used for another payment. Please check it, or message us on WhatsApp.');
+    await env.DB.prepare("update monthly_fees set status = 'paid', utr = ?, pay_check = 'pending', payment_id = ?, paid_at = datetime('now') where id = ? and status = 'pending'")
+      .bind(utr, 'UPI ' + utr, fee.id).run();
+    if (mailReady(env)) await sendMail(env, { to: (settings.booking_email || '').trim() || config.email, replyTo: me.email,
+      subject: `Monthly fee paid: ${me.name}, ${monthName(fee.month)} (${inr(fee.amount)})`,
+      text: `${me.name} paid ${inr(fee.amount)} for "${fee.title}", ${monthName(fee.month)}.\nUPI transaction ID: ${utr}\n\nCheck it under Payments → Monthly fees: ${config.siteUrl}/admin?tab=payments#monthly` }).catch(() => {});
+    return go(back, 'Thank you, your monthly fee is noted. Medhh will check it against the transaction ID.');
+  }
+
   if ((m = path.match(/^\/account\/booking\/(\d+)(?:\/(order|verify|cancel|test-pay|utr)|\.ics)?$/))) {
     const b = await env.DB.prepare(`select b.*, s.title, s.description, s.starts_at, s.minutes, s.meet_link, s.capacity, s.private from bookings b
       join slots s on s.id = b.slot_id where b.id = ? and b.member_id = ?`).bind(+m[1], me.id).first();
@@ -579,8 +627,7 @@ export async function handleAccount(req, env, ctx, url, page, settings) {
       if (!upiInfo(settings)) return go(`/account/booking/${b.id}`, 'QR payment is not set up yet. Please message us on WhatsApp.');
       utr = cleanUtr((await req.formData()).get('utr'));
       if (!/^[A-Z0-9]{10,35}$/.test(utr)) return go(`/account/booking/${b.id}`, 'Please enter the transaction ID from your payment app: the 12-digit UPI reference number (UTR).');
-      const used = await env.DB.prepare('select id from bookings where utr = ? and id != ?').bind(utr, b.id).first();
-      if (used) return go(`/account/booking/${b.id}`, 'That transaction ID has already been used for another booking. Please check it, or message us on WhatsApp.');
+      if (await utrTaken(env, utr, { booking: b.id })) return go(`/account/booking/${b.id}`, 'That transaction ID has already been used for another booking. Please check it, or message us on WhatsApp.');
     }
     if (owes) b.amount = b.due;
     if (!owes) {

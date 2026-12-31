@@ -2175,3 +2175,17 @@ svg.lotus-i.mk-lotus { stroke-width: 1.2; }
 .upi-form label { display: grid; gap: 6px; font-weight: 600; }
 .upi-form input { font-size: 1.1rem; letter-spacing: .04em; }
 @media (max-width: 520px) { .upi-steps > li { padding: 14px 14px 16px 50px; } .upi-steps > li::before { left: 12px; } }
+
+/* My sessions: monthly fees */
+.ac-monthly { margin: 4px 0 22px; padding: 16px 18px; border: 1px solid #e3d8c1; border-radius: 14px; background: #fffdf8; }
+.ac-h3 { font: 400 1.3rem/1.2 var(--serif); margin: 0 0 10px; color: var(--ink); }
+.ac-fees { list-style: none; margin: 0; padding: 0; display: grid; }
+.ac-fees li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 10px 0; border-top: 1px dashed #e3d8c1; }
+.ac-fees li:first-child { border-top: 0; }
+.ac-fees li > span:first-child b { display: block; font-weight: 600; }
+.ac-fees small { display: block; color: var(--muted); font-size: .82rem; }
+.ac-fee-amt { text-align: right; font-weight: 600; }
+.ac-fees li.due .ac-fee-amt small { color: var(--rudra, #5f3a26); font-weight: 600; }
+.ac-fees li.paid { opacity: .75; }
+.ac-fees .btn-small { padding: 7px 14px; font-size: .88rem; min-height: 0; }
+@media (max-width: 480px) { .ac-fees li { grid-template-columns: minmax(0, 1fr) auto; } .ac-fees li > :last-child { grid-column: 1 / -1; justify-self: start; } }

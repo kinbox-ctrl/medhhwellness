@@ -187,6 +187,7 @@
         <p class="ac-flash ac-owed-note">Please pay for <%= owedList.length === 1 ? 'your session' : owedList.length + ' sessions' %> you attended:
           <% owedList.forEach(b => { %><a class="link" href="/account/booking/<%= b.id %>"><%= b.title %>, <%= inr(b.due) %></a> <% }) %></p>
       <% } %>
+      <%- include('partials/monthly-fees') %>
       <% if (!upcomingMine.length) { %>
         <p class="muted">Nothing booked yet. Choose a session from the calendar.</p>
       <% } %>
@@ -283,6 +284,24 @@
     <a class="link small" href="/account">Back to the calendar</a>
   </div>
 
+<% } else if (mode === 'monthly') { %>
+  <div class="ac-card ac-narrow ac-confirm">
+    <p class="ac-kicker<%= fee.status === 'paid' ? ' ok' : '' %>"><%= fee.status === 'paid' ? 'Paid' : 'Monthly fee' %></p>
+    <h1 class="ac-h"><%= fee.title %></h1>
+    <p class="lede"><%= monthName(fee.month) %>: one fee for all your classes this month</p>
+    <dl class="ac-dl">
+      <div><dt>Amount</dt><dd><b><%= inr(fee.amount) %></b></dd></div>
+      <% if (fee.status === 'paid') { %><div><dt><%= fee.utr ? 'Transaction ID' : 'Payment' %></dt><dd><% if (fee.utr) { %><code><%= fee.utr %></code> <small class="muted"><%= fee.pay_check === 'ok' ? 'verified' : 'being checked' %></small><% } else { %>Received by Medhh<% } %></dd></div><% } %>
+    </dl>
+    <% if (fee.status !== 'paid') { %>
+      <% if (upi) { %><%- include('partials/upi-pay', { amt: fee.amount, bk: fee, payAction: `/account/monthly/${fee.id}/utr`, payNote: `Medhh ${monthName(fee.month)}` }) %>
+      <% } else { %>
+        <p class="ac-flash">Online payment is being set up. Message us on WhatsApp and we will share the payment details.</p>
+        <a class="btn btn-solid ac-wide" href="<%= wa(`Namaste Medhh 🙏 I would like to pay my monthly fee of ${inr(fee.amount)} for "${fee.title}", ${monthName(fee.month)} (${me.email}).`) %>" target="_blank" rel="noopener">Pay via WhatsApp</a>
+      <% } %>
+    <% } %>
+    <p class="actions"><a class="link" href="/account#monthly">All my sessions</a></p>
+  </div>
 <% } else if (mode === 'booking') { %>
   <div class="ac-card ac-narrow ac-confirm">
     <% if (bk.status === 'paid') { %>
@@ -296,8 +315,9 @@
         <p class="ac-flash">The Google Meet link will be emailed to <b><%= me.email %></b> before the session and will also appear here.</p>
       <% } %>
       <dl class="ac-dl">
-        <div><dt><%= bk.due ? 'To pay' : 'Paid' %></dt><dd><%= bk.due ? inr(bk.due) + ', after the session' : bk.amount ? inr(bk.amount) : 'Free session' %></dd></div>
-        <% if (bk.utr) { %><div><dt>Transaction ID</dt><dd><code><%= bk.utr %></code> <small class="muted"><%= bk.pay_check === 'ok' ? 'verified' : bk.pay_check === 'pending' ? 'being checked' : '' %></small></dd></div>
+        <% if (bk.payment_id === 'monthly') { %><div><dt>Fee</dt><dd>Part of your monthly fee (see <a class="link" href="/account#monthly">Monthly fees</a>)</dd></div>
+        <% } else { %><div><dt><%= bk.due ? 'To pay' : 'Paid' %></dt><dd><%= bk.due ? inr(bk.due) + ', after the session' : bk.amount ? inr(bk.amount) : 'Free session' %></dd></div><% } %>
+        <% if (bk.payment_id === 'monthly') { %><% } else if (bk.utr) { %><div><dt>Transaction ID</dt><dd><code><%= bk.utr %></code> <small class="muted"><%= bk.pay_check === 'ok' ? 'verified' : bk.pay_check === 'pending' ? 'being checked' : '' %></small></dd></div>
         <% } else if (bk.payment_id) { %><div><dt>Payment ID</dt><dd><code><%= bk.payment_id %></code></dd></div><% } %>
         <div><dt>Confirmation</dt><dd>Emailed to <%= me.email %></dd></div>
       </dl>
@@ -345,4 +365,4 @@
 
 </div>
 </section>
-<%- include('partials/footer', { scripts: mode === 'booking' && razorpay && !upi ? '<script src="https://checkout.razorpay.com/v1/checkout.js" defer></script><script src="/js/account.js" defer></script>' : mode === 'booking' && upi ? '<script src="/js/account.js" defer></script>' : '' }) %>
+<%- include('partials/footer', { scripts: mode === 'booking' && razorpay && !upi ? '<script src="https://checkout.razorpay.com/v1/checkout.js" defer></script><script src="/js/account.js" defer></script>' : (mode === 'booking' || mode === 'monthly') && upi ? '<script src="/js/account.js" defer></script>' : '' }) %>
