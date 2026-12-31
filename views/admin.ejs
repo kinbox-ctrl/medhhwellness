@@ -54,14 +54,14 @@
     <a class="brand" href="/admin"><img src="/img/logo.png" alt="" width="32" height="32"><span>medhh <em>admin</em></span></a>
     <label class="tab-pick"><span class="sr">Section</span>
       <select id="tabPick" aria-label="Section">
-        <% [['overview', 'Overview'], ['classes', 'Classes & bookings'], ['members', 'Members'], ['workshops', 'Workshops & recordings'], ['products', 'Shop'], ['shop', 'Shop setup'], ['testimonials', 'Testimonials'], ['tarot', 'Tarot'], ['content', 'Pages & journal'], ['payments', 'Payments'], ['booking', 'Booking links'], ['settings', 'Site settings']].forEach(([k, label]) => { %>
-        <option value="/admin?tab=<%= k %>"<%= tab === k ? ' selected' : '' %>><%= label %><%= k === 'payments' && payments.some(r => r.due) ? ' (' + payments.filter(r => r.due).length + ' due)' : '' %></option>
+        <% [['overview', 'Overview'], ['classes', 'Classes & bookings'], ['private', 'Private sessions'], ['members', 'Members'], ['workshops', 'Workshops & recordings'], ['products', 'Shop'], ['shop', 'Shop setup'], ['testimonials', 'Testimonials'], ['tarot', 'Tarot'], ['content', 'Pages & journal'], ['payments', 'Payments'], ['booking', 'Booking links'], ['settings', 'Site settings']].forEach(([k, label]) => { %>
+        <option value="/admin?tab=<%= k %>"<%= tab === k ? ' selected' : '' %>><%= label %><%= k === 'payments' && payments.some(r => r.due) ? ' (' + payments.filter(r => r.due).length + ' due)' : '' %><%= k === 'private' && privNew ? ' (' + privNew + ' new)' : '' %></option>
         <% }) %>
       </select>
     </label>
     <nav class="tabs" aria-label="Sections">
-      <% [['overview', 'Overview'], ['classes', 'Classes & bookings'], ['members', 'Members'], ['workshops', 'Workshops & recordings'], ['products', 'Shop'], ['shop', 'Shop setup'], ['testimonials', 'Testimonials'], ['tarot', 'Tarot'], ['content', 'Pages & journal'], ['payments', 'Payments'], ['booking', 'Booking links'], ['settings', 'Site settings']].forEach(([k, label]) => { %>
-      <a href="/admin?tab=<%= k %>"<%- tab === k ? ' aria-current="page"' : '' %>><%= label %><% if (k === 'payments' && payments.some(r => r.due)) { %> <span class="dot" title="Reminders due"><%= payments.filter(r => r.due).length %></span><% } %></a>
+      <% [['overview', 'Overview'], ['classes', 'Classes & bookings'], ['private', 'Private sessions'], ['members', 'Members'], ['workshops', 'Workshops & recordings'], ['products', 'Shop'], ['shop', 'Shop setup'], ['testimonials', 'Testimonials'], ['tarot', 'Tarot'], ['content', 'Pages & journal'], ['payments', 'Payments'], ['booking', 'Booking links'], ['settings', 'Site settings']].forEach(([k, label]) => { %>
+      <a href="/admin?tab=<%= k %>"<%- tab === k ? ' aria-current="page"' : '' %>><%= label %><% if (k === 'payments' && payments.some(r => r.due)) { %> <span class="dot" title="Reminders due"><%= payments.filter(r => r.due).length %></span><% } %><% if (k === 'private' && privNew) { %> <span class="dot" title="New requests"><%= privNew %></span><% } %></a>
       <% }) %>
     </nav>
     <div class="top-end">
@@ -500,9 +500,9 @@
           <% if (x.bookings.length) { %>
           <ul class="list tight">
           <% x.bookings.forEach(b => { %>
-            <li><span class="ph"><%= b.status === 'paid' ? '✓' : '…' %></span>
-              <div><b><%= b.name %></b><small><%= b.email %><%= b.phone ? ' · ' + b.phone : '' %> · <%= b.status === 'paid' ? (b.amount ? 'paid ' + inr(b.amount) : 'free') + (b.payment_id === 'manual' ? ' (marked by you)' : '') : 'awaiting payment' %></small></div>
-              <% if (b.status !== 'paid') { %><form method="post" action="/admin/bookings/status"><input type="hidden" name="id" value="<%= b.id %>"><input type="hidden" name="status" value="paid"><button class="link">Mark paid</button></form><% } else { %><span></span><% } %>
+            <li><span class="ph"><%= b.status === 'paid' && !b.due ? '✓' : b.due ? '₹' : '…' %></span>
+              <div><b><%= b.name %></b><small><%= b.email %><%= b.phone ? ' · ' + b.phone : '' %> · <%= b.due ? 'attending, ' + inr(b.due) + ' to pay later' : b.status === 'paid' ? (b.amount ? 'paid ' + inr(b.amount) : 'free') + (b.payment_id === 'manual' ? ' (marked by you)' : '') : 'awaiting payment' %></small></div>
+              <% if (b.status !== 'paid' || b.due) { %><span class="bk-acts"><form method="post" action="/admin/bookings/status"><input type="hidden" name="id" value="<%= b.id %>"><input type="hidden" name="status" value="paid"><button class="link"><%= b.due ? 'Mark received' : 'Mark paid' %></button></form><% if (b.status !== 'paid') { %><form method="post" action="/admin/bookings/status" data-confirm="Let <%= b.name %> attend now and pay later? They get the Meet link straight away."><input type="hidden" name="id" value="<%= b.id %>"><input type="hidden" name="status" value="later"><button class="link">Pay later</button></form><% } %></span><% } else { %><span></span><% } %>
               <form method="post" action="/admin/bookings/status" data-confirm="Cancel <%= b.name %>’s booking?"><input type="hidden" name="id" value="<%= b.id %>"><input type="hidden" name="status" value="cancelled"><button class="link danger">Cancel</button></form>
             </li>
           <% }) %>
@@ -560,6 +560,8 @@
       </div>
     </section>
 
+  <% } else if (tab === 'private') { %>
+    <%- include('partials/admin-private', { privates }) %>
   <% } else if (tab === 'members') { const M = member; %>
     <% if (M) { const F = M.form || {}; %>
     <p><a class="link" href="/admin?tab=members">← All members</a></p>
@@ -586,7 +588,7 @@
         <% if (!memberBookings.length) { %><p class="empty">No bookings yet.</p><% } %>
         <ul class="list tight"><% memberBookings.forEach(b => { %>
           <li class="<%= b.status === 'cancelled' ? 'off' : '' %>"><span class="ph"><%= b.status === 'paid' ? '✓' : b.status === 'cancelled' ? '×' : '…' %></span>
-            <div><b><%= b.title %></b><small><%= fmtDate(b.starts_at, { day: 'numeric', month: 'short', year: 'numeric' }) %> <%= fmtTime(b.starts_at) %> · <%= b.status === 'paid' ? (b.amount ? 'paid ' + inr(b.amount) : 'free') : b.status === 'cancelled' ? 'cancelled' : 'awaiting payment' %></small></div>
+            <div><b><%= b.title %></b><small><%= fmtDate(b.starts_at, { day: 'numeric', month: 'short', year: 'numeric' }) %> <%= fmtTime(b.starts_at) %> · <%= b.due ? inr(b.due) + ' to pay later' : b.status === 'paid' ? (b.amount ? 'paid ' + inr(b.amount) : 'free') : b.status === 'cancelled' ? 'cancelled' : 'awaiting payment' %></small></div>
             <% if (b.status === 'paid' && Date.parse(b.starts_at) > Date.now()) { %><form method="post" action="/admin/bookings/status" data-confirm="Cancel this booking?"><input type="hidden" name="id" value="<%= b.id %>"><input type="hidden" name="status" value="cancelled"><input type="hidden" name="from" value="members"><button class="link danger">Cancel</button></form><% } else { %><span></span><% } %><span></span>
           </li><% }) %></ul>
         <h2 class="sub">Password</h2>
@@ -623,6 +625,7 @@
     <% } %>
 
   <% } else if (tab === 'payments') { const e = edit; const due = payments.filter(r => r.due); %>
+    <%- include('partials/admin-session-pays', { sessionPays }) %>
     <% if (due.length) { %>
     <section class="card wide due">
       <h2>Reminders due (<%= due.length %>)</h2>

@@ -1,0 +1,69 @@
+<%# Admin: private one-to-one requests. New ones get Accept (time + fee) or Decline. %>
+<% const fresh = privates.filter(x => x.status === 'new'), answered = privates.filter(x => x.status !== 'new');
+   const local = iso => new Date(Date.parse(iso) + 5.5 * 3600e3).toISOString().slice(0, 16);
+   const whenOf = iso => fmtDate(iso, { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + fmtTime(iso); %>
+<section class="card wide">
+  <h2>New requests<%= fresh.length ? ' (' + fresh.length + ')' : '' %></h2>
+  <p class="muted small">Members ask for a one-to-one session from their My sessions page. Accept with a time and fee: they pay from their account, and the Google Meet link goes to them as soon as the payment is through. A fee of 0 confirms it at once.</p>
+  <% if (!fresh.length) { %><p class="empty">No requests waiting.</p><% } %>
+  <% fresh.forEach(rq => { %>
+  <article class="preq" id="req-<%= rq.id %>">
+    <header class="preq-head">
+      <div><b><a href="/admin?tab=members&member=<%= rq.member_id %>"><%= rq.name %></a></b><small><%= rq.email %><%= rq.phone ? ' · ' + rq.phone : '' %></small></div>
+      <span class="preq-focus"><%= rq.focus %> · <%= rq.minutes %> min</span>
+    </header>
+    <dl class="preq-dl">
+      <div><dt>Preferred</dt><dd><%= whenOf(rq.pref1) %></dd></div>
+      <% if (rq.pref2) { %><div><dt>Also works</dt><dd><%= whenOf(rq.pref2) %></dd></div><% } %>
+      <div><dt>Asked</dt><dd><%= fmtDate(rq.created_at.replace(' ', 'T') + 'Z', { day: 'numeric', month: 'short' }) %></dd></div>
+    </dl>
+    <% if (rq.message) { %><p class="preq-msg"><%= rq.message %></p><% } %>
+    <form class="preq-accept" method="post" action="/admin/private/accept">
+      <input type="hidden" name="id" value="<%= rq.id %>">
+      <div class="row">
+        <label>Date and time (IST)<input type="datetime-local" name="starts_at" required value="<%= local(rq.pref1) %>"></label>
+        <label>Length<select name="minutes"><% PRIVATE_LENGTHS.concat(PRIVATE_LENGTHS.includes(rq.minutes) ? [] : [rq.minutes]).forEach(n => { %><option value="<%= n %>"<%= n === rq.minutes ? ' selected' : '' %>><%= n %> min</option><% }) %></select></label>
+        <label>Fee (₹)<input type="number" name="fee" min="0" step="1" required placeholder="e.g. 2500"></label>
+      </div>
+      <div class="row">
+        <label>Title <small>(what they see)</small><input name="title" maxlength="160" value="Private <%= rq.focus.toLowerCase() %> session"></label>
+        <label>Google Meet link <small><%= gcalOn ? '(blank = made automatically)' : '(optional)' %></small><input type="url" name="meet_link" placeholder="https://meet.google.com/…"></label>
+      </div>
+      <label class="check"><input type="checkbox" name="pay_later"> Let them attend now and pay later <small>(they get the Meet link at once; the fee shows as pending under Payments)</small></label>
+      <div class="actions"><button class="btn">Accept</button></div>
+    </form>
+    <details class="preq-decline">
+      <summary class="link">Decline</summary>
+      <form method="post" action="/admin/private/decline">
+        <input type="hidden" name="id" value="<%= rq.id %>">
+        <label>Note to them <small>(optional, they see it)</small><textarea name="reply" rows="2" maxlength="600" placeholder="That week is full; any evening the week after works."></textarea></label>
+        <button class="btn btn-quiet">Decline request</button>
+      </form>
+    </details>
+  </article>
+  <% }) %>
+</section>
+
+<section class="card wide">
+  <h2>Answered</h2>
+  <% if (!answered.length) { %><p class="empty">Nothing yet.</p><% } %>
+  <ul class="list">
+  <% answered.forEach(rq => {
+       const at = rq.s_start || rq.pref1;
+       const waiting = rq.status === 'accepted' && rq.bstatus === 'pending' && rq.hold_until > nowMs;
+       const paid = rq.status === 'accepted' && rq.bstatus === 'paid' && !rq.due;
+       const later = rq.status === 'accepted' && rq.bstatus === 'paid' && rq.due > 0;
+       const state = rq.status === 'declined' ? 'Declined' : waiting ? 'Awaiting payment' : later ? 'Attending, pays later' : paid ? (rq.amount ? 'Paid' : 'Confirmed, free') : 'Not paid in time';
+       const msgTxt = rq.status === 'declined'
+         ? `Namaste ${rq.name} 🙏 About your private ${rq.focus.toLowerCase()} session request: unfortunately it isn't possible this time.${rq.reply ? ' ' + rq.reply : ''} You're welcome to request another time: ${siteUrl}/account#private`
+         : `Namaste ${rq.name} 🙏 Your private ${rq.focus.toLowerCase()} session on ${whenOf(at)} is accepted. Please pay ${inr(rq.amount || 0)} here to confirm: ${siteUrl}/account/booking/${rq.booking_id} . Your Google Meet link is sent as soon as you pay.`; %>
+    <li>
+      <span class="ph"><%= paid ? '✓' : rq.status === 'declined' ? '–' : '₹' %></span>
+      <div><b><%= rq.name %></b><small><%= rq.focus %> · <%= whenOf(at) %> · <%= rq.s_min || rq.minutes %> min<%= rq.status === 'accepted' ? ' · ' + (rq.amount ? inr(rq.amount) : 'free') : '' %></small></div>
+      <span class="preq-state <%= paid ? 'ok' : waiting || later ? 'warn' : '' %>"><%= state %></span>
+      <% if (later || waiting) { %><form method="post" action="/admin/bookings/status"><input type="hidden" name="id" value="<%= rq.booking_id %>"><input type="hidden" name="status" value="<%= later ? 'paid' : 'later' %>"><input type="hidden" name="from" value="private"><button class="link"><%= later ? 'Mark received' : 'Let them pay later' %></button></form><% } %>
+      <% if (rq.phone && (waiting || rq.status === 'declined')) { %><a class="link" href="<%= waTo(rq.phone, msgTxt) %>" target="_blank" rel="noopener">Tell them on WhatsApp</a><% } %>
+    </li>
+  <% }) %>
+  </ul>
+</section>

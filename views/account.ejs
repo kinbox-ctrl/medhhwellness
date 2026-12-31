@@ -183,6 +183,10 @@
   <div class="ac-dash">
     <section class="ac-mine" aria-labelledby="mineH">
       <h2 id="mineH" class="ac-h2">Booked</h2>
+      <% const owedList = pastMine.filter(b => b.due); if (owedList.length) { %>
+        <p class="ac-flash ac-owed-note">Please pay for <%= owedList.length === 1 ? 'your session' : owedList.length + ' sessions' %> you attended:
+          <% owedList.forEach(b => { %><a class="link" href="/account/booking/<%= b.id %>"><%= b.title %>, <%= inr(b.due) %></a> <% }) %></p>
+      <% } %>
       <% if (!upcomingMine.length) { %>
         <p class="muted">Nothing booked yet. Choose a session from the calendar.</p>
       <% } %>
@@ -196,6 +200,7 @@
             <p class="ac-tag warn">Awaiting payment</p> <a class="link" href="/account/booking/<%= b.id %>">Pay <%= inr(b.amount) %></a>
           <% } else if (meet) { %>
             <a class="btn btn-solid ac-join" href="<%= meet %>" target="_blank" rel="noopener"><%= startsIn < 30 * 60_000 ? 'Join now on Google Meet' : 'Google Meet link' %></a>
+            <% if (b.due) { %><p class="ac-tag warn">Pay <%= inr(b.due) %> after the session</p><% } %>
           <% } else { %>
             <p class="ac-tag">Confirmed · Meet link will be emailed</p>
           <% } %>
@@ -204,9 +209,10 @@
       <% }) %>
       <% if (pastMine.length) { %>
       <details class="ac-past"><summary><%= pastMine.length %> completed session<%= pastMine.length > 1 ? 's' : '' %></summary>
-        <ul><% pastMine.forEach(b => { %><li><%= b.title %> <span class="muted">· <%= fmtDate(b.starts_at, { day: 'numeric', month: 'short', year: 'numeric' }) %></span></li><% }) %></ul>
+        <ul><% pastMine.forEach(b => { %><li><%= b.title %> <span class="muted">· <%= fmtDate(b.starts_at, { day: 'numeric', month: 'short', year: 'numeric' }) %></span><% if (b.due) { %> · <a class="link" href="/account/booking/<%= b.id %>">Pay <%= inr(b.due) %></a><% } %></li><% }) %></ul>
       </details>
       <% } %>
+      <%- include('partials/private-requests', { privReqs }) %>
     </section>
 
     <section class="ac-cal-wrap" aria-labelledby="calH">
@@ -290,16 +296,26 @@
         <p class="ac-flash">The Google Meet link will be emailed to <b><%= me.email %></b> before the session and will also appear here.</p>
       <% } %>
       <dl class="ac-dl">
-        <div><dt>Paid</dt><dd><%= bk.amount ? inr(bk.amount) : 'Free session' %></dd></div>
+        <div><dt><%= bk.due ? 'To pay' : 'Paid' %></dt><dd><%= bk.due ? inr(bk.due) + ', after the session' : bk.amount ? inr(bk.amount) : 'Free session' %></dd></div>
         <% if (bk.payment_id) { %><div><dt>Payment ID</dt><dd><code><%= bk.payment_id %></code></dd></div><% } %>
         <div><dt>Confirmation</dt><dd>Emailed to <%= me.email %></dd></div>
       </dl>
+      <% if (bk.due) { %>
+      <div class="ac-owed">
+        <p class="fine">Medhh has confirmed your place before payment. Please pay <%= inr(bk.due) %> after the session, here or on WhatsApp.</p>
+        <p class="ac-pay-msg" id="payMsg" role="alert" hidden></p>
+        <% if (razorpay) { %><button class="btn btn-solid ac-wide" id="payBtn" data-booking="<%= bk.id %>">Pay <%= inr(bk.due) %> now</button>
+        <% } else { %><a class="btn btn-solid ac-wide" href="<%= wa(`Namaste Medhh 🙏 I would like to pay ${inr(bk.due)} for "${bk.title}" on ${fmtDate(bk.starts_at, { day: 'numeric', month: 'short' })} (booking ${bk.id}, ${me.email}).`) %>" target="_blank" rel="noopener">Pay via WhatsApp</a><% } %>
+        <% if (payTest) { %><form method="post" action="/account/booking/<%= bk.id %>/test-pay"><button class="btn btn-ghost ac-wide">Simulate payment (test only)</button></form><% } %>
+      </div>
+      <% } %>
       <p class="actions"><a class="btn btn-ghost" href="/account/booking/<%= bk.id %>.ics">Add to my calendar</a><a class="link" href="/account">All my sessions</a></p>
     <% } else if (bk.status === 'pending' && bk.held) { %>
       <p class="ac-kicker">Pay to confirm</p>
       <h1 class="ac-h"><%= bk.title %></h1>
       <p class="lede"><%= whenLong(bk.starts_at) %> · <%= bk.minutes %> min</p>
-      <dl class="ac-dl"><div><dt>Amount</dt><dd><b><%= inr(bk.amount) %></b></dd></div><div><dt>Seat held until</dt><dd><%= fmtTime(new Date(bk.hold_until).toISOString()) %></dd></div></dl>
+      <dl class="ac-dl"><div><dt>Amount</dt><dd><b><%= inr(bk.amount) %></b></dd></div><div><dt><%= bk.private ? 'Pay before' : 'Seat held until' %></dt><dd><%= bk.private ? fmtDate(new Date(bk.hold_until).toISOString(), { day: 'numeric', month: 'short' }) + ', ' : '' %><%= fmtTime(new Date(bk.hold_until).toISOString()) %></dd></div></dl>
+      <% if (bk.private) { %><p class="fine">Your private session. As soon as the payment goes through, your Google Meet link appears here and is sent to you.</p><% } %>
       <p class="ac-pay-msg" id="payMsg" role="alert" hidden></p>
       <% if (razorpay) { %>
         <button class="btn btn-solid ac-wide" id="payBtn" data-booking="<%= bk.id %>">Pay <%= inr(bk.amount) %> securely</button>
@@ -309,11 +325,16 @@
         <a class="btn btn-solid ac-wide" href="<%= wa(`Namaste Medhh 🙏 I would like to pay ${inr(bk.amount)} for "${bk.title}" on ${fmtDate(bk.starts_at, { day: 'numeric', month: 'short' })} at ${fmtTime(bk.starts_at)} (booking ${bk.id}, ${me.email}).`) %>" target="_blank" rel="noopener">Pay via WhatsApp</a>
       <% } %>
       <% if (payTest) { %><form method="post" action="/account/booking/<%= bk.id %>/test-pay"><button class="btn btn-ghost ac-wide">Simulate payment (test only)</button></form><% } %>
-      <form method="post" action="/account/booking/<%= bk.id %>/cancel"><button class="link small">Cancel this booking</button></form>
+      <form method="post" action="/account/booking/<%= bk.id %>/cancel"><button class="link small"><%= bk.private ? 'Decline this session' : 'Cancel this booking' %></button></form>
     <% } else { %>
       <h1 class="ac-h"><%= bk.title %></h1>
+      <% if (bk.private) { %>
+      <p><%= bk.status === 'cancelled' ? 'This private session was cancelled.' : 'This private session was not paid before it started, so it was released.' %></p>
+      <a class="btn btn-solid" href="/account#private">Request a new time</a>
+      <% } else { %>
       <p><%= bk.status === 'cancelled' ? 'This booking was cancelled.' : 'The time to pay for this booking ran out, so the place was released.' %></p>
       <a class="btn btn-solid" href="/account/book/<%= bk.slot_id %>">Try booking again</a>
+      <% } %>
     <% } %>
   </div>
 <% } %>

@@ -1,0 +1,44 @@
+<%# Member dashboard: ask for a private one-to-one session and follow each request. %>
+<section class="ac-priv" id="private" aria-labelledby="privH">
+  <h2 id="privH" class="ac-h2">Private one-to-one</h2>
+  <p class="muted">A session just for you, at a time that suits you. Send a request; Medhh replies here with a time and fee, and once you pay, your Google Meet link arrives.</p>
+  <% if (privReqs.length) { %>
+  <ul class="ac-reqs">
+  <% privReqs.forEach(rq => {
+       const at = rq.s_start || rq.pref1;
+       const offer = rq.status === 'accepted';
+       const waiting = offer && rq.bstatus === 'pending' && rq.hold_until > nowMs;
+       const paid = offer && rq.bstatus === 'paid';
+       const tag = rq.status === 'new' ? ['Waiting for a reply', ''] : rq.status === 'declined' ? ['Not possible this time', 'off'] : waiting ? ['Accepted, pay to confirm', 'warn'] : paid && rq.due ? ['Confirmed, ' + inr(rq.due) + ' to pay later', 'warn'] : paid ? ['Confirmed', 'ok'] : ['Offer closed', 'off']; %>
+    <li class="ac-req">
+      <div class="ac-req-top"><b><%= rq.focus %></b><span class="ac-tag <%= tag[1] %>"><%= tag[0] %></span></div>
+      <p class="muted"><%= fmtDate(at, { weekday: 'short', day: 'numeric', month: 'short' }) %>, <%= fmtTime(at) %> · <%= rq.s_min || rq.minutes %> min<% if (rq.status === 'new' && rq.pref2) { %> <span>(or <%= fmtDate(rq.pref2, { day: 'numeric', month: 'short' }) %>, <%= fmtTime(rq.pref2) %>)</span><% } %></p>
+      <% if (rq.status === 'declined' && rq.reply) { %><p class="ac-req-note"><%= rq.reply %></p><% } %>
+      <% if (waiting) { %>
+        <p class="ac-req-act"><a class="btn btn-solid" href="/account/booking/<%= rq.booking_id %>">Pay <%= inr(rq.amount) %> to confirm</a> <small class="muted">by <%= fmtDate(at, { day: 'numeric', month: 'short' }) %>, <%= fmtTime(at) %></small></p>
+      <% } else if (paid) { %>
+        <p class="ac-req-act"><a class="link" href="/account/booking/<%= rq.booking_id %>">Open your booking and Meet link</a><% if (rq.due) { %> <a class="link" href="/account/booking/<%= rq.booking_id %>">Pay <%= inr(rq.due) %></a><% } %></p>
+      <% } else if (rq.status === 'new') { %>
+        <form method="post" action="/account/private/<%= rq.id %>/withdraw" class="ac-req-act"><button class="link small">Withdraw request</button></form>
+      <% } %>
+    </li>
+  <% }) %>
+  </ul>
+  <% } %>
+  <details class="ac-priv-form"<%= privReqs.length ? '' : ' open' %>>
+    <summary class="btn btn-solid">Request a private session</summary>
+    <form method="post" action="/account/private" class="ac-form">
+      <label>What would you like to focus on?
+        <select name="focus" required><% PRIVATE_FOCUS.forEach(x => { %><option><%= x %></option><% }) %></select>
+      </label>
+      <label>Length
+        <select name="minutes"><% PRIVATE_LENGTHS.forEach(x => { %><option value="<%= x %>"<%= x === 60 ? ' selected' : '' %>><%= x %> minutes</option><% }) %></select>
+      </label>
+      <label>Preferred date and time <small>(IST)</small><input type="datetime-local" name="pref1" required></label>
+      <label>Another time that also works <small>(optional)</small><input type="datetime-local" name="pref2"></label>
+      <label>Anything Monica should know <small>(optional)</small><textarea name="message" rows="3" maxlength="1200" placeholder="What you hope to work on, any health notes, your level of experience"></textarea></label>
+      <button class="btn btn-solid">Send request</button>
+      <p class="fine">Nothing is charged now. If the time works, Medhh accepts and sets the fee; you pay from this page to confirm.</p>
+    </form>
+  </details>
+</section>

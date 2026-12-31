@@ -2143,3 +2143,20 @@ svg.lotus-i.mk-lotus { stroke-width: 1.2; }
 /* homepage: the same banners under the hero */
 .evb-home { padding-top: clamp(30px, 4.5vw, 56px); }
 .evb-home .evb { margin-bottom: 0; }
+
+/* member dashboard: private one-to-one requests */
+.ac-priv { margin-top: 26px; padding-top: 22px; border-top: 1px solid #e8dfcc; }
+.ac-reqs { list-style: none; margin: 14px 0; padding: 0; display: grid; gap: 10px; }
+.ac-req { padding: 14px 16px; border: 1px solid #e3d8c1; border-radius: 16px; background: #fffaf0; }
+.ac-req-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 10px; }
+.ac-req p { margin: 6px 0 0; }
+.ac-req-note { padding: 8px 12px; border-left: 3px solid #c9b98f; background: #faf5ea; border-radius: 4px; font-size: .95rem; }
+.ac-req-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px !important; }
+.ac-tag.off { opacity: .7; }
+.ac-priv-form { margin-top: 14px; }
+.ac-priv-form > summary { list-style: none; display: inline-flex; cursor: pointer; }
+.ac-priv-form > summary::-webkit-details-marker { display: none; }
+.ac-priv-form[open] > summary { display: none; }
+.ac-priv-form .ac-form { margin-top: 4px; }
+.ac-owed { margin-top: 18px; padding-top: 16px; border-top: 1px dashed #e3d8c1; display: grid; gap: 10px; }
+.ac-owed-note .link { margin-right: 8px; }

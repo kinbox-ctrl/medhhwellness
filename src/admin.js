@@ -5,19 +5,19 @@
 // for workshops & podcasts, shop products and booking links. Everything, photos included, goes to D1.
 import { METALS, enrich } from './catalog.js';
 import { buildTaxonomy, taxSlug } from './taxonomy.js';
-import { ensureSchema, invalidate, SERVICES, mediaUrl, groupWorkshops, toProduct } from './dynamic.js';
+import { ensureSchema, invalidate, SERVICES, mediaUrl, groupWorkshops, toProduct, fmtDate, fmtTime } from './dynamic.js';
 import { ensureStore, store, originals } from './store.js';
-import { SITE_FIELDS, inr } from './config.js';
+import { SITE_FIELDS, inr, config } from './config.js';
 import { DEFAULT_TAROT, tarotFrom, TAROT_PROGRAM, programFrom, lines, paras, pairs } from './tarot.js';
 import { isDue, nextReminder, reminderText, waTo, REMIND_EVERY_DAYS } from './payments.js';
-import { ensureMembers, slotsWithSeats, confirmBooking, sendBookingMails, syncGuest, resetLink, FORM_FIELDS, WAIVER, ageFrom, ddmmyyyy, istDay, meetLinkFor } from './members.js';
+import { ensureMembers, slotsWithSeats, confirmBooking, sendBookingMails, syncGuest, resetLink, FORM_FIELDS, WAIVER, ageFrom, ddmmyyyy, istDay, meetLinkFor, PRIVATE_LENGTHS } from './members.js';
 import { mailReady, sendMail } from './mail.js';
 import { gcalReady, gcalAccount, redirectUri, connectUrl, googleCallback, disconnect, createMeetEvent, updateEvent, deleteEvent } from './gcal.js';
 
 const COOKIE = 'medhh_admin';
 const SESSION_DAYS = 7;
 const MAX_IMAGE = 1_900_000; // D1 values max out at 2 MB; admin.js shrinks phone photos well below this
-const TABS = ['overview', 'classes', 'members', 'workshops', 'products', 'shop', 'testimonials', 'tarot', 'content', 'payments', 'booking', 'settings'];
+const TABS = ['overview', 'classes', 'private', 'members', 'workshops', 'products', 'shop', 'testimonials', 'tarot', 'content', 'payments', 'booking', 'settings'];
 const IMAGE_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' };
 
 /* ---------- product categories & tags from the admin form (see views/partials/admin-tax.ejs) ---------- */
@@ -191,10 +191,11 @@ export async function handleAdmin(req, env, ctx, url, page) {
     const tab = TABS.includes(q.get('tab')) ? q.get('tab') : 'overview';
     const editId = +q.get('edit') || 0;
     const all = sql => env.DB.prepare(sql).all().then(r => r.results);
-    const [products, edits, payments] = await Promise.all([
+    const [products, edits, payments, privNew] = await Promise.all([
       all('select * from products order by sort asc, id desc'),
       all('select * from edits'),
       all('select * from payments order by status desc, created_at desc'),
+      env.DB.prepare("select count(*) as n from private_requests where status = 'new'").first().then(r => r.n),
     ]);
     const editMap = kind => Object.fromEntries(edits.filter(e => e.kind === kind).map(e => [e.ref, JSON.parse(e.data)]));
     const o = originals();
@@ -202,8 +203,22 @@ export async function handleAdmin(req, env, ctx, url, page) {
       tab, msg: q.get('msg') || '', settings: Object.fromEntries(Object.entries(s.settings).filter(([k]) => k !== 'admin_pw')), mediaUrl, inr,
       tax: s.tax, metals: METALS, services: SERVICES.filter(s => !s.whatsappOnly),
       items: s.workshops, adminProducts: products, edit: null,
-      payments: payments.map(r => ({ ...r, due: isDue(r), next: nextReminder(r) })), remindEvery: REMIND_EVERY_DAYS,
+      payments: payments.map(r => ({ ...r, due: isDue(r), next: nextReminder(r) })), remindEvery: REMIND_EVERY_DAYS, privNew,
     };
+    if (tab === 'payments') {
+      const rows = await env.DB.prepare(`select b.*, s.title, s.starts_at, s.private, m.name, m.email, m.phone from bookings b join slots s on s.id = b.slot_id
+        join members m on m.id = b.member_id where b.amount > 0 and (b.status = 'paid' or (b.status = 'pending' and b.hold_until > ?))
+        order by s.starts_at desc limit 300`).bind(Date.now()).all().then(r => r.results);
+      data.sessionPays = { pending: rows.filter(b => b.status === 'pending' || b.due > 0), received: rows.filter(b => b.status === 'paid' && !b.due) };
+      data.waTo = waTo; data.siteUrl = config.siteUrl;
+    }
+    if (tab === 'private') {
+      data.privates = await all(`select r.*, m.name, m.email, m.phone, b.status as bstatus, b.amount, b.due, b.hold_until, s.starts_at as s_start, s.minutes as s_min, s.meet_link
+        from private_requests r join members m on m.id = r.member_id left join bookings b on b.id = r.booking_id left join slots s on s.id = r.slot_id
+        where r.status != 'withdrawn' order by r.id desc limit 150`);
+      data.gcalOn = !!(await gcalAccount(env)); data.waTo = waTo; data.siteUrl = config.siteUrl; data.nowMs = Date.now();
+      data.PRIVATE_LENGTHS = PRIVATE_LENGTHS;
+    }
     if (tab === 'overview') {
       const g = groupWorkshops(s.workshops);
       data.stats = {
@@ -335,6 +350,58 @@ export async function handleAdmin(req, env, ctx, url, page) {
       const note = autoMeet ? await meetNote(rows.map((r, i) => ({ ...r, id: res[i].meta.last_row_id }))) : '';
       return done('classes', (repeat > 1 ? `Added ${repeat} weekly sessions of "${row.title}".` : `Added "${row.title}".`) + note);
     }
+    /* private one-to-one requests: accept with a time and fee (the member then pays, and gets the Meet link), or decline */
+    if (path === '/admin/private/accept' || path === '/admin/private/decline') {
+      const id = int(f, 'id');
+      const r = await env.DB.prepare('select r.*, m.name, m.email, m.phone from private_requests r join members m on m.id = r.member_id where r.id = ?').bind(id).first();
+      if (!r || r.status !== 'new') return done('private', 'That request was already answered or withdrawn.');
+      const settings = store().settings;
+      if (path === '/admin/private/decline') {
+        const reply = str(f, 'reply', 600);
+        await env.DB.prepare("update private_requests set status = 'declined', reply = ?, decided_at = datetime('now') where id = ?").bind(reply, id).run();
+        if (mailReady(env)) await sendMail(env, { to: r.email, subject: 'About your private session request',
+          text: [`Namaste ${r.name} 🙏`, '', `Thank you for asking for a private ${r.focus.toLowerCase()} session. Unfortunately it isn't possible this time.`, reply ? `\n${reply}` : '',
+            '', `You're welcome to request another time: ${config.siteUrl}/account#private`, '', 'With warmth,', 'Medhh Wellness'].join('\n') }).catch(() => {});
+        return done('private', `Declined ${r.name}'s request. They can see it on their My sessions page.`);
+      }
+      const starts = istIso(str(f, 'starts_at'));
+      const reopen = `/admin?tab=private#req-${id}`;
+      if (!starts || Date.parse(starts) <= Date.now()) return back(reopen, 'Choose a date and time in the future.');
+      const minutes = Math.min(600, Math.max(15, int(f, 'minutes') || r.minutes)), fee = int(f, 'fee');
+      if (str(f, 'fee') === '') return back(reopen, 'Enter the fee for this session (0 if it is free).');
+      const meet = link(f, 'meet_link');
+      if (meet && !/^https:\/\/(meet\.google\.com|[\w.-]*zoom\.us)\//.test(meet)) return back(reopen, 'The meeting link should start with https://meet.google.com/');
+      const slot = { title: str(f, 'title', 160) || `Private ${r.focus.toLowerCase()} session`, description: `Private one-to-one session with ${r.name}`,
+        starts_at: starts, minutes, price: fee, capacity: 1, meet_link: meet, published: 0, private: 1 };
+      const cols = Object.keys(slot);
+      const slotId = (await env.DB.prepare(`insert into slots (${cols}) values (${cols.map(() => '?')})`).bind(...Object.values(slot)).run()).meta.last_row_id;
+      let note = '';
+      if (!meet && await gcalAccount(env)) {
+        try { await createMeetEvent(env, { ...slot, id: slotId }); note = ' A Google Meet link was created.'; }
+        catch (e) { note = ` The Meet link could not be made (${e.message}); add one under Classes & bookings before the session.`; }
+      } else if (!meet && !settings.meet_default) note = ' There is no Meet link yet: add one under Classes & bookings before they pay.';
+      // held for them until the session starts; it counts as their seat only once paid
+      const bookingId = (await env.DB.prepare('insert into bookings (slot_id, member_id, amount, hold_until) values (?, ?, ?, ?)')
+        .bind(slotId, r.member_id, fee, Date.parse(starts)).run()).meta.last_row_id;
+      await env.DB.prepare("update private_requests set status = 'accepted', slot_id = ?, booking_id = ?, decided_at = datetime('now') where id = ?").bind(slotId, bookingId, id).run();
+      if (!fee) {
+        await confirmBooking(env, bookingId, '', settings);
+        return done('private', `Accepted. It is free, so ${r.name} is booked and has the Meet link.` + note);
+      }
+      if (f.get('pay_later')) {
+        await confirmBooking(env, bookingId, '', settings, { payLater: true });
+        return done('private', `Accepted. ${r.name} is booked and has the Meet link; the ${inr(fee)} fee shows as pending under Payments until they pay.` + note);
+      }
+      if (mailReady(env)) {
+        const when = `${fmtDate(starts, { weekday: 'long', day: 'numeric', month: 'long' })}, ${fmtTime(starts)} (${minutes} min)`;
+        await sendMail(env, { to: r.email, subject: `Your private session: please pay ${inr(fee)} to confirm`,
+          text: [`Namaste ${r.name} 🙏`, '', `Your private ${r.focus.toLowerCase()} session is accepted.`, '', `When: ${when}`, `Fee: ${inr(fee)}`, '',
+            `Pay here to confirm: ${config.siteUrl}/account/booking/${bookingId}`, 'As soon as you pay, your Google Meet link is sent to you and appears on your My sessions page.',
+            '', 'With warmth,', 'Medhh Wellness'].join('\n') }).catch(() => {});
+      }
+      return done('private', `Accepted. ${r.name} can now pay ${inr(fee)} from their account; the Meet link goes to them as soon as they pay.` + note);
+    }
+
     if (path === '/admin/slots/delete') {
       const id = int(f, 'id');
       const paid = await env.DB.prepare("select count(*) as n from bookings where slot_id = ? and status = 'paid'").bind(id).first();
@@ -382,14 +449,20 @@ export async function handleAdmin(req, env, ctx, url, page) {
     if (path === '/admin/bookings/status') {
       const id = int(f, 'id'), to = str(f, 'status');
       const st = await ensureStore(env, ctx, { fresh: true });
+      const from = ['members', 'payments', 'private'].includes(str(f, 'from')) ? str(f, 'from') : 'classes';
       if (to === 'paid') {
+        const was = await env.DB.prepare('select status, due from bookings where id = ?').bind(id).first();
         await confirmBooking(env, id, 'manual', st.settings);
-        return done('classes', 'Marked paid. Confirmation and Meet link sent to them and to you.');
+        return done(from, was?.status === 'paid' && was.due ? `Payment of ${inr(was.due)} marked received.` : 'Marked paid. Confirmation and Meet link sent to them and to you.');
+      }
+      if (to === 'later') {
+        await confirmBooking(env, id, '', st.settings, { payLater: true });
+        return done(from, 'Confirmed without payment: they have the Meet link, and the fee shows as pending under Payments until it is paid.');
       }
       if (to === 'cancelled') {
         await env.DB.prepare("update bookings set status = 'cancelled' where id = ?").bind(id).run();
         await syncGuest(env, id, st.settings, false);
-        return done(str(f, 'from') === 'members' ? 'members' : 'classes', 'Booking cancelled. Refund it in Razorpay if it was paid online.');
+        return done(from, 'Booking cancelled. Refund it in Razorpay if it was paid online.');
       }
     }
     if (path === '/admin/class-settings') {

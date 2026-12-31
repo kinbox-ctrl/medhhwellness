@@ -16,6 +16,8 @@ import { startGoogleSignIn, finishGoogleSignIn, googleSignInReady } from './goog
 
 const COOKIE = 'medhh_member';
 const SESSION_DAYS = 30;
+export const PRIVATE_FOCUS = ['Yoga', 'Meditation', 'Pranayama', 'Vedic nutrition', 'Spiritual mentoring', 'Tarot reading', 'Something else'];
+export const PRIVATE_LENGTHS = [30, 45, 60, 90];
 export const HOLD_MIN = 20;                 // a seat is held this long while the member pays
 const RESET_HOURS = 24;
 const IST = 5.5 * 3600e3;
@@ -67,12 +69,33 @@ export async function ensureMembers(env) {
     `create index if not exists bookings_slot on bookings (slot_id, status)`,
     `create index if not exists bookings_member on bookings (member_id, status)`,
     `create index if not exists slots_start on slots (starts_at)`,
+    // a member asks for a one-to-one session; Medhh accepts (with a time and fee) or declines
+    `create table if not exists private_requests (
+      id integer primary key autoincrement,
+      member_id integer not null,
+      focus text not null default '',
+      minutes integer not null default 60,
+      pref1 text not null,                    -- preferred start, ISO 8601 with +05:30
+      pref2 text not null default '',         -- another time that also works (optional)
+      message text not null default '',
+      status text not null default 'new',     -- new | accepted | declined | withdrawn
+      reply text not null default '',         -- Medhh's note to the member when declining
+      slot_id integer, booking_id integer,
+      created_at text not null default (datetime('now')),
+      decided_at text
+    )`,
   ].map(s => env.DB.prepare(s)));
   await ensureMailLog(env);
   await ensureGcal(env);
   // "Continue with Google": the Google account ID a member signed in with
   const mcols = (await env.DB.prepare('pragma table_info(members)').all()).results.map(c => c.name);
   if (!mcols.includes('google_sub')) await env.DB.prepare('alter table members add column google_sub text').run();
+  // private one-to-one sessions are slots too, hidden from the calendar and booked for one member only
+  const scols = (await env.DB.prepare('pragma table_info(slots)').all()).results.map(c => c.name);
+  if (!scols.includes('private')) await env.DB.prepare('alter table slots add column private integer not null default 0').run();
+  // "attend now, pay later": a confirmed booking can still owe its fee (rupees); 0 = nothing owed
+  const bcols = (await env.DB.prepare('pragma table_info(bookings)').all()).results.map(c => c.name);
+  if (!bcols.includes('due')) await env.DB.prepare('alter table bookings add column due integer not null default 0').run();
   ready = true;
 }
 
@@ -203,12 +226,19 @@ export async function slotsWithSeats(env, where = '', ...binds) {
 
 export const meetLinkFor = (slot, settings) => slot.meet_link || settings?.meet_default || '';
 
-// Mark a booking paid (idempotent) and send the Meet link to the member and to Medhh.
-export async function confirmBooking(env, bookingId, paymentId = '', settings = {}) {
+// Confirm a booking (idempotent) and send the Meet link to the member and to Medhh.
+// payLater: confirmed now, the fee stays owed (bookings.due) until it is paid online or marked received.
+// A payment for a booking that is already confirmed but still owes its fee settles that fee.
+export async function confirmBooking(env, bookingId, paymentId = '', settings = {}, { payLater = false } = {}) {
   await ensureMembers(env);
-  const r = await env.DB.prepare("update bookings set status = 'paid', payment_id = ?, paid_at = datetime('now') where id = ? and status != 'paid'")
-    .bind(paymentId, bookingId).run();
-  if (!r.meta.changes) return false;
+  const r = payLater
+    ? await env.DB.prepare("update bookings set status = 'paid', due = amount, payment_id = '' where id = ? and status != 'paid'").bind(bookingId).run()
+    : await env.DB.prepare("update bookings set status = 'paid', payment_id = ?, paid_at = datetime('now') where id = ? and status != 'paid'").bind(paymentId, bookingId).run();
+  if (!r.meta.changes) {
+    if (payLater) return false;
+    const s2 = await env.DB.prepare("update bookings set due = 0, payment_id = ?, paid_at = datetime('now') where id = ? and status = 'paid' and due > 0").bind(paymentId, bookingId).run();
+    return s2.meta.changes > 0;
+  }
   await sendBookingMails(env, bookingId, settings);
   await syncGuest(env, bookingId, settings, true);
   return true;
@@ -236,7 +266,7 @@ export async function sendBookingMails(env, bookingId, settings = {}, { memberOn
     description: `Join on Google Meet: ${meet || 'link to follow'}\n\nYour sessions: ${config.siteUrl}/account`, location: meet });
   const memberText = [
     `Namaste ${b.name} 🙏`, '',
-    update ? `Here is the Google Meet link for your session "${b.title}".` : `Your place in "${b.title}" is booked${b.amount ? ` and your payment of ${inr(b.amount)} is received` : ''}.`, '',
+    update ? `Here is the Google Meet link for your session "${b.title}".` : `Your place in "${b.title}" is booked${b.due ? `. You can pay the fee of ${inr(b.due)} after the session, from your account` : b.amount ? ` and your payment of ${inr(b.amount)} is received` : ''}.`, '',
     `When: ${when}`,
     meet ? `Google Meet: ${meet}` : 'Google Meet: the link will be emailed to you before the session.', '',
     'Please join a few minutes early, in a quiet space, with water nearby.',
@@ -254,7 +284,7 @@ export async function sendBookingMails(env, bookingId, settings = {}, { memberOn
     subject: `New booking: ${b.name} for ${b.title}, ${fmtDate(b.starts_at, { day: 'numeric', month: 'short' })} ${fmtTime(b.starts_at)}`,
     text: [
       `${b.name} booked "${b.title}".`, '',
-      `When: ${when}`, `Amount: ${b.amount ? inr(b.amount) : 'free'}${b.payment_id ? ` (payment ${b.payment_id})` : ''}`,
+      `When: ${when}`, `Amount: ${b.amount ? inr(b.amount) : 'free'}${b.due ? ' (to be paid later)' : b.payment_id ? ` (payment ${b.payment_id})` : ''}`,
       `Email: ${b.email}`, `Phone: ${b.phone || '-'}`, '',
       meet ? `Google Meet: ${meet}` : 'No Google Meet link is set for this session yet. Add one in /admin → Classes & bookings, then press "Email the link".',
       '', `Registration form and all bookings: ${config.siteUrl}/admin?tab=members`,
@@ -442,15 +472,48 @@ export async function handleAccount(req, env, ctx, url, page, settings) {
     const day = /^\d{4}-\d{2}-\d{2}$/.test(q.get('d') || '') ? q.get('d') : '';
     const bookedIds = new Set(live.map(b => b.slot_id));
     const banners = await sessionBanners(env, { soon, bookedIds });
-    return view({ banners, mediaUrl,
+    const { results: privReqs } = await env.DB.prepare(`select r.*, b.status as bstatus, b.amount, b.due, b.hold_until, s.starts_at as s_start, s.minutes as s_min
+      from private_requests r left join bookings b on b.id = r.booking_id left join slots s on s.id = r.slot_id
+      where r.member_id = ? and r.status != 'withdrawn' order by r.id desc limit 8`).bind(me.id).all();
+    return view({ banners, mediaUrl, privReqs, PRIVATE_FOCUS, PRIVATE_LENGTHS, nowMs: Date.now(),
       mode: 'dashboard', me, today, month, prev: new Date(Date.UTC(y, mo - 2, 1)).toISOString().slice(0, 7), next, first,
       monthSlots, day, daySlots: day ? monthSlots.filter(s => istDay(s.starts_at) === day) : [], soon, bookedIds: [...bookedIds],
       upcomingMine, pastMine, meetLinkFor: s => meetLinkFor(s, settings), istDay, fmtDate, fmtTime,
     });
   }
 
-  /* --- book a session --- */
+  /* --- private one-to-one requests --- */
   let m;
+  if (req.method === 'POST' && path === '/account/private') {
+    const f = await req.formData();
+    const asIst = v => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? `${v}:00+05:30` : '';
+    const pref1 = asIst(str(f, 'pref1', 20)), pref2 = asIst(str(f, 'pref2', 20));
+    const focus = PRIVATE_FOCUS.includes(str(f, 'focus', 60)) ? str(f, 'focus', 60) : PRIVATE_FOCUS.at(-1);
+    const minutes = PRIVATE_LENGTHS.includes(+str(f, 'minutes', 3)) ? +str(f, 'minutes', 3) : 60;
+    const message = str(f, 'message', 1200);
+    if (!pref1 || Date.parse(pref1) < Date.now() + 3600e3) return go('/account#private', 'Please choose a preferred date and time at least an hour from now.');
+    const open = await env.DB.prepare("select count(*) as n from private_requests where member_id = ? and status = 'new'").bind(me.id).first();
+    if (open.n >= 3) return go('/account#private', 'You already have 3 requests waiting for a reply. Medhh will answer them soon.');
+    await env.DB.prepare('insert into private_requests (member_id, focus, minutes, pref1, pref2, message) values (?, ?, ?, ?, ?, ?)')
+      .bind(me.id, focus, minutes, pref1, pref2 && Date.parse(pref2) > Date.now() ? pref2 : '', message).run();
+    if (mailReady(env)) {
+      const at = v => `${fmtDate(v, { weekday: 'long', day: 'numeric', month: 'long' })}, ${fmtTime(v)}`;
+      ctx.waitUntil(sendMail(env, {
+        to: (settings.booking_email || '').trim() || config.email, replyTo: me.email,
+        subject: `Private session request: ${me.name}, ${focus}`,
+        text: [`${me.name} asked for a private ${focus.toLowerCase()} session (${minutes} min).`, '',
+          `Preferred: ${at(pref1)}`, pref2 ? `Also works: ${at(pref2)}` : '', message ? `\nTheir note: ${message}` : '', '',
+          `Email: ${me.email}`, `Phone: ${me.phone || '-'}`, '', `Accept or decline: ${config.siteUrl}/admin?tab=private`].filter(x => x !== '').join('\n'),
+      }).catch(e => console.error('private request mail', e.message)));
+    }
+    return go('/account#private', 'Your request is sent. Medhh will reply here with a time and fee.');
+  }
+  if (req.method === 'POST' && (m = path.match(/^\/account\/private\/(\d+)\/withdraw$/))) {
+    await env.DB.prepare("update private_requests set status = 'withdrawn', decided_at = datetime('now') where id = ? and member_id = ? and status = 'new'").bind(+m[1], me.id).run();
+    return go('/account#private', 'Request withdrawn.');
+  }
+
+  /* --- book a session --- */
   if ((m = path.match(/^\/account\/book\/(\d+)$/))) {
     const [slot] = await slotsWithSeats(env, 'where s.id = ? and s.published = 1', +m[1]);
     if (!slot || Date.parse(slot.starts_at) <= Date.now()) return go('/account', 'That session is no longer open for booking.');
@@ -470,7 +533,7 @@ export async function handleAccount(req, env, ctx, url, page, settings) {
   }
 
   if ((m = path.match(/^\/account\/booking\/(\d+)(?:\/(order|verify|cancel|test-pay)|\.ics)?$/))) {
-    const b = await env.DB.prepare(`select b.*, s.title, s.description, s.starts_at, s.minutes, s.meet_link, s.capacity from bookings b
+    const b = await env.DB.prepare(`select b.*, s.title, s.description, s.starts_at, s.minutes, s.meet_link, s.capacity, s.private from bookings b
       join slots s on s.id = b.slot_id where b.id = ? and b.member_id = ?`).bind(+m[1], me.id).first();
     if (!b) return go('/account', 'Booking not found.');
     const action = m[2];
@@ -490,8 +553,11 @@ export async function handleAccount(req, env, ctx, url, page, settings) {
       await env.DB.prepare("update bookings set status = 'cancelled' where id = ? and status = 'pending'").bind(b.id).run();
       return go('/account', 'Booking cancelled.');
     }
-    if (b.status === 'paid') return action === 'test-pay' ? go(`/account/booking/${b.id}`) : json({ paid: true });
-    if (b.status !== 'pending') return action === 'test-pay' ? go('/account', 'This booking was cancelled.') : json({ error: 'This booking was cancelled.' }, 409);
+    const owes = b.status === 'paid' && b.due > 0;
+    if (b.status === 'paid' && !owes) return action === 'test-pay' ? go(`/account/booking/${b.id}`) : json({ paid: true });
+    if (b.status !== 'pending' && !owes) return action === 'test-pay' ? go('/account', 'This booking was cancelled.') : json({ error: 'This booking was cancelled.' }, 409);
+    if (owes) b.amount = b.due;
+    if (!owes) {
     // the hold ran out: take the seat again if there still is one
     if (b.hold_until <= Date.now()) {
       const [slot] = await slotsWithSeats(env, 'where s.id = ?', b.slot_id);
@@ -500,11 +566,13 @@ export async function handleAccount(req, env, ctx, url, page, settings) {
         return action === 'test-pay' ? go('/account', 'Sorry, that session filled up.') : json({ error: 'Sorry, that session filled up while the payment was open.' }, 409);
       }
     }
-    await env.DB.prepare('update bookings set hold_until = ? where id = ?').bind(Date.now() + HOLD_MIN * 60_000, b.id).run();
+    // a private session stays held until it starts; a group seat gets another 20 minutes
+    await env.DB.prepare('update bookings set hold_until = max(hold_until, ?) where id = ?').bind(Date.now() + HOLD_MIN * 60_000, b.id).run();
+    }
     if (action === 'test-pay') {
       if (env.PAYMENTS_TEST !== '1') return go(`/account/booking/${b.id}`);
       await confirmBooking(env, b.id, 'test_' + Date.now(), settings);
-      return go(`/account/booking/${b.id}`, 'Test payment done. You are booked.');
+      return go(`/account/booking/${b.id}`, owes ? 'Test payment done. Thank you, nothing is owed now.' : 'Test payment done. You are booked.');
     }
     if (!razorpayReady(env)) return json({ error: 'Online payment is not switched on yet.' }, 503);
     if (action === 'order') {
