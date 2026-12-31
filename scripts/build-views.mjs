@@ -22,7 +22,7 @@ const LOCALS = [
   'title', 'description', 'image', 'bodyClass', 'headExtra', 'scripts', 'eager',
   'posts', 'post', 'more', 'page', 'products', 'p', 'related', 'featured', 'testimonials', 'initial',
   // services, workshops & podcast, Shiva page
-  'shopTax', 'taxCounts', 'curProduct', 'taxMeta', 'item', 'googleOn', 'banners', 'privReqs', 'PRIVATE_FOCUS', 'PRIVATE_LENGTHS', 'nowMs', 'privates', 'privNew', 'gcalOn', 'waTo', 'siteUrl', 'sessionPays', 'fmtDate', 'fmtTime', 'mediaUrl', 'banner', 'upcoming', 'comingSoon', 'past', 'podcasts', 'w',
+  'shopTax', 'taxCounts', 'curProduct', 'taxMeta', 'item', 'googleOn', 'banners', 'privReqs', 'PRIVATE_FOCUS', 'PRIVATE_LENGTHS', 'nowMs', 'privates', 'privNew', 'gcalOn', 'waTo', 'siteUrl', 'sessionPays', 'upi', 'upiLink', 'upiForm', 'payVerify', 'amt', 'fmtDate', 'fmtTime', 'mediaUrl', 'banner', 'upcoming', 'comingSoon', 'past', 'podcasts', 'w',
   'services', 'booking', 'next', 'MUKHI', 'mukhiProduct',
   // admin
   'setup', 'login', 'msg', 'tab', 'items', 'adminProducts', 'settings', 'edit', 'categoryList', 'metals', 'staticCount',

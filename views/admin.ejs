@@ -55,13 +55,13 @@
     <label class="tab-pick"><span class="sr">Section</span>
       <select id="tabPick" aria-label="Section">
         <% [['overview', 'Overview'], ['classes', 'Classes & bookings'], ['private', 'Private sessions'], ['members', 'Members'], ['workshops', 'Workshops & recordings'], ['products', 'Shop'], ['shop', 'Shop setup'], ['testimonials', 'Testimonials'], ['tarot', 'Tarot'], ['content', 'Pages & journal'], ['payments', 'Payments'], ['booking', 'Booking links'], ['settings', 'Site settings']].forEach(([k, label]) => { %>
-        <option value="/admin?tab=<%= k %>"<%= tab === k ? ' selected' : '' %>><%= label %><%= k === 'payments' && payments.some(r => r.due) ? ' (' + payments.filter(r => r.due).length + ' due)' : '' %><%= k === 'private' && privNew ? ' (' + privNew + ' new)' : '' %></option>
+        <option value="/admin?tab=<%= k %>"<%= tab === k ? ' selected' : '' %>><%= label %><%= k === 'payments' && (payments.some(r => r.due) || payVerify) ? ' (' + (payments.filter(r => r.due).length + payVerify) + ' to do)' : '' %><%= k === 'private' && privNew ? ' (' + privNew + ' new)' : '' %></option>
         <% }) %>
       </select>
     </label>
     <nav class="tabs" aria-label="Sections">
       <% [['overview', 'Overview'], ['classes', 'Classes & bookings'], ['private', 'Private sessions'], ['members', 'Members'], ['workshops', 'Workshops & recordings'], ['products', 'Shop'], ['shop', 'Shop setup'], ['testimonials', 'Testimonials'], ['tarot', 'Tarot'], ['content', 'Pages & journal'], ['payments', 'Payments'], ['booking', 'Booking links'], ['settings', 'Site settings']].forEach(([k, label]) => { %>
-      <a href="/admin?tab=<%= k %>"<%- tab === k ? ' aria-current="page"' : '' %>><%= label %><% if (k === 'payments' && payments.some(r => r.due)) { %> <span class="dot" title="Reminders due"><%= payments.filter(r => r.due).length %></span><% } %><% if (k === 'private' && privNew) { %> <span class="dot" title="New requests"><%= privNew %></span><% } %></a>
+      <a href="/admin?tab=<%= k %>"<%- tab === k ? ' aria-current="page"' : '' %>><%= label %><% if (k === 'payments' && (payments.some(r => r.due) || payVerify)) { %> <span class="dot" title="Payments to check and reminders due"><%= payments.filter(r => r.due).length + payVerify %></span><% } %><% if (k === 'private' && privNew) { %> <span class="dot" title="New requests"><%= privNew %></span><% } %></a>
       <% }) %>
     </nav>
     <div class="top-end">

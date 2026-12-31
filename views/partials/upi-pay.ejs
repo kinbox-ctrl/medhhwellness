@@ -1,0 +1,22 @@
+<%# Pay by UPI QR, then confirm with the transaction ID. Locals: upi, upiLink, amt, bk %>
+<% const deep = upiLink(upi, amt, `Medhh booking ${bk.id}`); %>
+<div class="upi">
+  <ol class="upi-steps">
+    <li>
+      <b>Scan and pay <%= inr(amt) %></b>
+      <span>Use any UPI app: Google Pay, PhonePe, Paytm or your bank’s app.</span>
+      <% if (upi.qr) { %><img class="upi-qr" src="<%= upi.qr %>" alt="UPI QR code for <%= upi.name %>" width="240" height="240"><% } %>
+      <% if (upi.id) { %><p class="upi-id">UPI ID <code><%= upi.id %></code> <button type="button" class="link small" data-copy="<%= upi.id %>">Copy</button></p><% } %>
+      <% if (deep) { %><a class="btn btn-ghost ac-wide upi-app" href="<%= deep %>">Open my UPI app</a><% } %>
+    </li>
+    <li>
+      <b>Enter the transaction ID</b>
+      <span>After paying, your app shows a 12-digit UPI reference number (also called UTR or transaction ID).</span>
+      <% if (bk.pay_check === 'rejected') { %><p class="ac-flash err">We couldn’t find a payment for <b><%= bk.utr %></b>. Please check the number in your payment app and enter it again, or message us on WhatsApp.</p><% } %>
+      <form method="post" action="/account/booking/<%= bk.id %>/utr" class="upi-form">
+        <label>Transaction ID (UTR)<input name="utr" required minlength="10" maxlength="40" inputmode="numeric" autocomplete="off" placeholder="e.g. 412345678901"></label>
+        <button class="btn btn-solid ac-wide">Confirm payment</button>
+      </form>
+    </li>
+  </ol>
+</div>

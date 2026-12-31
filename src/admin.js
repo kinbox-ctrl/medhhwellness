@@ -10,7 +10,7 @@ import { ensureStore, store, originals } from './store.js';
 import { SITE_FIELDS, inr, config } from './config.js';
 import { DEFAULT_TAROT, tarotFrom, TAROT_PROGRAM, programFrom, lines, paras, pairs } from './tarot.js';
 import { isDue, nextReminder, reminderText, waTo, REMIND_EVERY_DAYS } from './payments.js';
-import { ensureMembers, slotsWithSeats, confirmBooking, sendBookingMails, syncGuest, resetLink, FORM_FIELDS, WAIVER, ageFrom, ddmmyyyy, istDay, meetLinkFor, PRIVATE_LENGTHS } from './members.js';
+import { ensureMembers, slotsWithSeats, confirmBooking, sendBookingMails, syncGuest, resetLink, FORM_FIELDS, WAIVER, ageFrom, ddmmyyyy, istDay, meetLinkFor, PRIVATE_LENGTHS, upiInfo } from './members.js';
 import { mailReady, sendMail } from './mail.js';
 import { gcalReady, gcalAccount, redirectUri, connectUrl, googleCallback, disconnect, createMeetEvent, updateEvent, deleteEvent } from './gcal.js';
 
@@ -197,19 +197,23 @@ export async function handleAdmin(req, env, ctx, url, page) {
       all('select * from payments order by status desc, created_at desc'),
       env.DB.prepare("select count(*) as n from private_requests where status = 'new'").first().then(r => r.n),
     ]);
+    const payVerify = (await env.DB.prepare("select count(*) as n from bookings where pay_check = 'pending' and status = 'paid'").first()).n;
     const editMap = kind => Object.fromEntries(edits.filter(e => e.kind === kind).map(e => [e.ref, JSON.parse(e.data)]));
     const o = originals();
     const data = {
       tab, msg: q.get('msg') || '', settings: Object.fromEntries(Object.entries(s.settings).filter(([k]) => k !== 'admin_pw')), mediaUrl, inr,
       tax: s.tax, metals: METALS, services: SERVICES.filter(s => !s.whatsappOnly),
       items: s.workshops, adminProducts: products, edit: null,
-      payments: payments.map(r => ({ ...r, due: isDue(r), next: nextReminder(r) })), remindEvery: REMIND_EVERY_DAYS, privNew,
+      payments: payments.map(r => ({ ...r, due: isDue(r), next: nextReminder(r) })), remindEvery: REMIND_EVERY_DAYS, privNew, payVerify,
     };
     if (tab === 'payments') {
       const rows = await env.DB.prepare(`select b.*, s.title, s.starts_at, s.private, m.name, m.email, m.phone from bookings b join slots s on s.id = b.slot_id
         join members m on m.id = b.member_id where b.amount > 0 and (b.status = 'paid' or (b.status = 'pending' and b.hold_until > ?))
         order by s.starts_at desc limit 300`).bind(Date.now()).all().then(r => r.results);
-      data.sessionPays = { pending: rows.filter(b => b.status === 'pending' || b.due > 0), received: rows.filter(b => b.status === 'paid' && !b.due) };
+      data.sessionPays = { verify: rows.filter(b => b.status === 'paid' && !b.due && b.pay_check === 'pending'),
+        pending: rows.filter(b => b.status === 'pending' || b.due > 0), received: rows.filter(b => b.status === 'paid' && !b.due && b.pay_check !== 'pending') };
+      const st0 = store().settings;
+      data.upiForm = { id: st0.upi_id || '', name: st0.upi_name || '', qr: st0.upi_qr ? mediaUrl(st0.upi_qr) : '', on: !!upiInfo(st0) };
       data.waTo = waTo; data.siteUrl = config.siteUrl;
     }
     if (tab === 'private') {
@@ -464,6 +468,42 @@ export async function handleAdmin(req, env, ctx, url, page) {
         await syncGuest(env, id, st.settings, false);
         return done(from, 'Booking cancelled. Refund it in Razorpay if it was paid online.');
       }
+    }
+    /* UPI QR payments: Medhh's QR image and UPI ID, shown to members on the pay screen */
+    if (path === '/admin/upi') {
+      const st = await ensureStore(env, ctx, { fresh: true });
+      const id = str(f, 'upi_id', 100).replace(/\s/g, ''), name = str(f, 'upi_name', 100);
+      if (id && !/^[\w.\-]{2,}@[a-zA-Z][\w.\-]*$/.test(id)) return back('/admin?tab=payments#upi', 'The UPI ID should look like name@okaxis or 98xxxxxxxx@ybl.');
+      let qr = st.settings.upi_qr || '';
+      const up = await putImage(env, f.get('upi_qr'), 'q');
+      if (up || f.get('remove_qr')) { await dropImage(env, qr); qr = up || ''; }
+      await env.DB.batch(Object.entries({ upi_id: id, upi_name: name, upi_qr: qr }).map(([k, v]) =>
+        env.DB.prepare('insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value').bind(k, v)));
+      return done('payments', id || qr ? 'QR payment details saved. Members now see your QR when they pay.' : 'QR payment details cleared.');
+    }
+    /* a member's UPI transaction ID: confirm it arrived, or send it back */
+    if (path === '/admin/bookings/utr') {
+      const id = int(f, 'id'), ok = str(f, 'verdict') === 'ok';
+      const b = await env.DB.prepare('select b.*, s.starts_at, s.private, s.title, m.name, m.email from bookings b join slots s on s.id = b.slot_id join members m on m.id = b.member_id where b.id = ?').bind(id).first();
+      if (!b || b.pay_check !== 'pending') return done('payments', 'That payment was already checked.');
+      if (ok) {
+        await env.DB.prepare("update bookings set pay_check = 'ok' where id = ?").bind(id).run();
+        return done('payments', `Payment from ${b.name} (${b.utr}) verified.`);
+      }
+      const st = await ensureStore(env, ctx, { fresh: true });
+      if (Date.parse(b.starts_at) <= Date.now()) {
+        // the session has happened: keep their place, the fee is owed again
+        await env.DB.prepare("update bookings set pay_check = 'rejected', due = amount, payment_id = '', paid_at = null where id = ?").bind(id).run();
+      } else {
+        // not yet: back to "pay to confirm" (the Meet link is hidden again), held for up to 12 hours
+        const hold = Math.min(Date.parse(b.starts_at), Date.now() + 12 * 3600e3);
+        await env.DB.prepare("update bookings set status = 'pending', pay_check = 'rejected', payment_id = '', paid_at = null, hold_until = ? where id = ?").bind(hold, id).run();
+        await syncGuest(env, id, st.settings, false).catch(() => {});
+      }
+      if (mailReady(env)) await sendMail(env, { to: b.email, subject: 'We couldn’t find your payment',
+        text: [`Namaste ${b.name} 🙏`, '', `We couldn't find a payment with the transaction ID ${b.utr} for "${b.title}".`,
+          `Please check the number in your payment app and enter it again here: ${config.siteUrl}/account/booking/${id}`, '', 'With warmth,', 'Medhh Wellness'].join('\n') }).catch(() => {});
+      return done('payments', `Marked not received. ${b.name} is asked to check the transaction ID and enter it again.`);
     }
     if (path === '/admin/class-settings') {
       const email = str(f, 'booking_email', 200), meet = link(f, 'meet_default');

@@ -226,3 +226,12 @@ form.stack{display:grid;gap:10px;margin:16px 0}
 .spays-tot.warn { background: #f8ead0; color: #6b4a1c; }
 .spays-tot.ok { background: #e3ecd8; color: #3e4929; }
 .spays h3 { margin: 4px 0 8px; font-size: 1.05rem; }
+.spays-tot.check { background: #e7e2f3; color: #3f3566; }
+.spays-verify code.utr { font-size: .95rem; padding: 1px 8px; border-radius: 6px; background: #f2ecdd; margin-left: 6px; letter-spacing: .03em; }
+.btn.btn-small { padding: 6px 14px; font-size: .9rem; }
+.warn-note { padding: 12px 16px; border-radius: 12px; background: #f8ead0; color: #6b4a1c; margin: 0 0 14px; }
+.upi-set-grid { display: grid; grid-template-columns: 200px 1fr; gap: 20px; align-items: start; }
+.upi-set-qr img { width: 180px; height: 180px; object-fit: contain; background: #fff; border: 1px solid #e3d8c1; border-radius: 12px; padding: 8px; display: block; margin-bottom: 8px; }
+.upi-set-empty { width: 180px; height: 180px; border: 1px dashed #cdbf9f; border-radius: 12px; display: grid; place-items: center; color: #8a826f; }
+@media (max-width: 640px) { .upi-set-grid { grid-template-columns: 1fr; } }
+.spays .grid2 { grid-template-columns: 1fr; gap: 6px; }

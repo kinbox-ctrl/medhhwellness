@@ -297,14 +297,16 @@
       <% } %>
       <dl class="ac-dl">
         <div><dt><%= bk.due ? 'To pay' : 'Paid' %></dt><dd><%= bk.due ? inr(bk.due) + ', after the session' : bk.amount ? inr(bk.amount) : 'Free session' %></dd></div>
-        <% if (bk.payment_id) { %><div><dt>Payment ID</dt><dd><code><%= bk.payment_id %></code></dd></div><% } %>
+        <% if (bk.utr) { %><div><dt>Transaction ID</dt><dd><code><%= bk.utr %></code> <small class="muted"><%= bk.pay_check === 'ok' ? 'verified' : bk.pay_check === 'pending' ? 'being checked' : '' %></small></dd></div>
+        <% } else if (bk.payment_id) { %><div><dt>Payment ID</dt><dd><code><%= bk.payment_id %></code></dd></div><% } %>
         <div><dt>Confirmation</dt><dd>Emailed to <%= me.email %></dd></div>
       </dl>
       <% if (bk.due) { %>
       <div class="ac-owed">
         <p class="fine">Medhh has confirmed your place before payment. Please pay <%= inr(bk.due) %> after the session, here or on WhatsApp.</p>
         <p class="ac-pay-msg" id="payMsg" role="alert" hidden></p>
-        <% if (razorpay) { %><button class="btn btn-solid ac-wide" id="payBtn" data-booking="<%= bk.id %>">Pay <%= inr(bk.due) %> now</button>
+        <% if (upi) { %><%- include('partials/upi-pay', { amt: bk.due }) %>
+        <% } else if (razorpay) { %><button class="btn btn-solid ac-wide" id="payBtn" data-booking="<%= bk.id %>">Pay <%= inr(bk.due) %> now</button>
         <% } else { %><a class="btn btn-solid ac-wide" href="<%= wa(`Namaste Medhh 🙏 I would like to pay ${inr(bk.due)} for "${bk.title}" on ${fmtDate(bk.starts_at, { day: 'numeric', month: 'short' })} (booking ${bk.id}, ${me.email}).`) %>" target="_blank" rel="noopener">Pay via WhatsApp</a><% } %>
         <% if (payTest) { %><form method="post" action="/account/booking/<%= bk.id %>/test-pay"><button class="btn btn-ghost ac-wide">Simulate payment (test only)</button></form><% } %>
       </div>
@@ -317,7 +319,9 @@
       <dl class="ac-dl"><div><dt>Amount</dt><dd><b><%= inr(bk.amount) %></b></dd></div><div><dt><%= bk.private ? 'Pay before' : 'Seat held until' %></dt><dd><%= bk.private ? fmtDate(new Date(bk.hold_until).toISOString(), { day: 'numeric', month: 'short' }) + ', ' : '' %><%= fmtTime(new Date(bk.hold_until).toISOString()) %></dd></div></dl>
       <% if (bk.private) { %><p class="fine">Your private session. As soon as the payment goes through, your Google Meet link appears here and is sent to you.</p><% } %>
       <p class="ac-pay-msg" id="payMsg" role="alert" hidden></p>
-      <% if (razorpay) { %>
+      <% if (upi) { %>
+        <%- include('partials/upi-pay', { amt: bk.amount }) %>
+      <% } else if (razorpay) { %>
         <button class="btn btn-solid ac-wide" id="payBtn" data-booking="<%= bk.id %>">Pay <%= inr(bk.amount) %> securely</button>
         <p class="fine">Cards, UPI, net banking and wallets, through Razorpay.</p>
       <% } else { %>
@@ -341,4 +345,4 @@
 
 </div>
 </section>
-<%- include('partials/footer', { scripts: mode === 'booking' && razorpay ? '<script src="https://checkout.razorpay.com/v1/checkout.js" defer></script><script src="/js/account.js" defer></script>' : '' }) %>
+<%- include('partials/footer', { scripts: mode === 'booking' && razorpay && !upi ? '<script src="https://checkout.razorpay.com/v1/checkout.js" defer></script><script src="/js/account.js" defer></script>' : mode === 'booking' && upi ? '<script src="/js/account.js" defer></script>' : '' }) %>

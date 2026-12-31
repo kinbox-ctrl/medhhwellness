@@ -1,15 +1,30 @@
 <%# Admin → Payments: every paid session booking, split into pending and received. %>
-<% const sp = sessionPays || { pending: [], received: [] };
+<% const sp = sessionPays || { verify: [], pending: [], received: [] }; const uf = upiForm || {};
    const owedOf = b => b.status === 'pending' ? b.amount : b.due;
-   const pendTotal = sp.pending.reduce((n, b) => n + owedOf(b), 0), recTotal = sp.received.reduce((n, b) => n + b.amount, 0);
+   const pendTotal = sp.pending.reduce((n, b) => n + owedOf(b), 0), recTotal = sp.received.reduce((n, b) => n + b.amount, 0), verTotal = sp.verify.reduce((n, b) => n + b.amount, 0);
    const whenShort = iso => fmtDate(iso, { day: 'numeric', month: 'short' }) + ', ' + fmtTime(iso); %>
+<% if (!uf.on) { %><p class="ac-note warn-note">Members can’t pay by QR yet: add your UPI QR code below, under <a href="#upi">QR payments</a>.</p><% } %>
 <section class="card wide spays">
   <h2>Session payments</h2>
-  <p class="muted small">Bookings for paid sessions and private one-to-ones. Online payments mark themselves received; use Mark received for money paid to you directly.</p>
+  <p class="muted small">Bookings for paid sessions and private one-to-ones. Members pay by your UPI QR and enter the transaction ID, which confirms their place at once; check each ID against your bank or UPI app under To verify. Use Mark paid for money paid to you another way.</p>
   <div class="spays-sum">
+    <div class="spays-tot check"><b><%= inr(verTotal) %></b><span>to verify, <%= sp.verify.length %> transaction ID<%= sp.verify.length === 1 ? '' : 's' %></span></div>
     <div class="spays-tot warn"><b><%= inr(pendTotal) %></b><span>pending from <%= sp.pending.length %> booking<%= sp.pending.length === 1 ? '' : 's' %></span></div>
     <div class="spays-tot ok"><b><%= inr(recTotal) %></b><span>received from <%= sp.received.length %> booking<%= sp.received.length === 1 ? '' : 's' %></span></div>
   </div>
+  <h3>To verify</h3>
+  <% if (!sp.verify.length) { %><p class="empty">No transaction IDs waiting.</p><% } %>
+  <ul class="list tight spays-verify">
+  <% sp.verify.forEach(b => { %>
+    <li><span class="ph">?</span>
+      <div><b><%= b.name %></b> <code class="utr"><%= b.utr %></code><small><%= inr(b.amount) %> · <%= b.title %> · <%= whenShort(b.starts_at) %><%= b.paid_at ? ' · entered ' + fmtDate(b.paid_at.replace(' ', 'T') + 'Z', { day: 'numeric', month: 'short' }) + ', ' + fmtTime(b.paid_at.replace(' ', 'T') + 'Z') : '' %></small></div>
+      <span class="bk-acts">
+        <form method="post" action="/admin/bookings/utr"><input type="hidden" name="id" value="<%= b.id %>"><input type="hidden" name="verdict" value="ok"><button class="btn btn-small">Received</button></form>
+        <form method="post" action="/admin/bookings/utr" data-confirm="No payment with <%= b.utr %>? <%= b.name %> will be asked to check the ID and enter it again<%= Date.parse(b.starts_at) > Date.now() ? ', and loses the Meet link until they do' : '' %>."><input type="hidden" name="id" value="<%= b.id %>"><input type="hidden" name="verdict" value="no"><button class="link danger">Not received</button></form>
+      </span>
+    </li>
+  <% }) %>
+  </ul>
   <div class="grid2">
     <div>
       <h3>Pending</h3>
@@ -33,10 +48,27 @@
       <ul class="list tight">
       <% sp.received.slice(0, 60).forEach(b => { %>
         <li><span class="ph">✓</span>
-          <div><b><%= b.name %></b><small><%= b.title %> · <%= whenShort(b.starts_at) %> · <%= inr(b.amount) %> · <%= b.payment_id === 'manual' ? 'marked by you' : b.payment_id ? 'online' : 'paid' %><%= b.paid_at ? ' on ' + fmtDate(b.paid_at.replace(' ', 'T') + 'Z', { day: 'numeric', month: 'short' }) : '' %></small></div>
+          <div><b><%= b.name %></b><small><%= b.title %> · <%= whenShort(b.starts_at) %> · <%= inr(b.amount) %> · <%= b.utr ? 'UPI ' + b.utr + (b.pay_check === 'ok' ? ', verified' : '') : b.payment_id === 'manual' ? 'marked by you' : b.payment_id ? 'online' : 'paid' %><%= b.paid_at ? ' on ' + fmtDate(b.paid_at.replace(' ', 'T') + 'Z', { day: 'numeric', month: 'short' }) : '' %></small></div>
         </li>
       <% }) %>
       </ul>
     </div>
   </div>
 </section>
+
+<form class="card wide upi-set" id="upi" method="post" action="/admin/upi" enctype="multipart/form-data">
+  <h2>QR payments</h2>
+  <p class="muted small">Members see this QR and UPI ID when they pay for a session, then enter their transaction ID to confirm. Leave both empty to switch QR payments off.</p>
+  <div class="upi-set-grid">
+    <div class="upi-set-qr">
+      <% if (uf.qr) { %><img src="<%= uf.qr %>" alt="Your UPI QR code" width="180" height="180"><label class="check"><input type="checkbox" name="remove_qr"> Remove this QR</label>
+      <% } else { %><div class="upi-set-empty">No QR yet</div><% } %>
+    </div>
+    <div>
+      <label>QR code image <small>(a screenshot of your UPI QR from Google Pay, PhonePe, Paytm or your bank app: JPG or PNG)</small><input type="file" name="upi_qr" accept="image/png,image/jpeg,image/webp"></label>
+      <label>UPI ID <small>(shown under the QR and used for the “Open my UPI app” button on phones)</small><input name="upi_id" value="<%= uf.id %>" placeholder="e.g. medhh@okaxis" autocomplete="off"></label>
+      <label>Name on the account <small>(optional)</small><input name="upi_name" value="<%= uf.name %>" placeholder="Medhh Wellness"></label>
+      <div class="actions"><button class="btn">Save QR payments</button></div>
+    </div>
+  </div>
+</form>

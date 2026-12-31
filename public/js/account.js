@@ -1,3 +1,14 @@
+// UPI QR payments: copy the UPI ID; show "Open my UPI app" only on phones (desktop browsers can't open upi:// links).
+(() => {
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => {
+    navigator.clipboard?.writeText(b.dataset.copy).then(() => { b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 1800); });
+  }));
+  if (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) document.querySelectorAll('.upi-app').forEach(a => { a.hidden = true; });
+  document.querySelectorAll('.upi-form').forEach(f => f.addEventListener('submit', () => {
+    const b = f.querySelector('button'); b.disabled = true; b.textContent = 'Confirming…';
+  }));
+})();
+
 // /account/booking/:id: pay with Razorpay Checkout, then let the server verify the signature.
 (() => {
   const btn = document.getElementById('payBtn');

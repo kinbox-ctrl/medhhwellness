@@ -2160,3 +2160,18 @@ svg.lotus-i.mk-lotus { stroke-width: 1.2; }
 .ac-priv-form .ac-form { margin-top: 4px; }
 .ac-owed { margin-top: 18px; padding-top: 16px; border-top: 1px dashed #e3d8c1; display: grid; gap: 10px; }
 .ac-owed-note .link { margin-right: 8px; }
+
+/* pay by UPI QR, then enter the transaction ID */
+.upi { margin: 18px 0 8px; }
+.upi-steps { list-style: none; counter-reset: upi; margin: 0; padding: 0; display: grid; gap: 14px; }
+.upi-steps > li { counter-increment: upi; position: relative; padding: 16px 18px 18px 58px; border: 1px solid #e3d8c1; border-radius: 18px; background: #fffaf0; display: grid; gap: 6px; justify-items: start; }
+.upi-steps > li::before { content: counter(upi); position: absolute; left: 16px; top: 14px; width: 28px; height: 28px; border-radius: 50%; background: var(--leaf, #4f5b35); color: #fff; display: grid; place-items: center; font-weight: 600; font-size: .95rem; }
+.upi-steps > li > span { color: #6a6455; font-size: .95rem; }
+.upi-qr { width: min(240px, 100%); height: auto; aspect-ratio: 1; object-fit: contain; margin: 8px 0 2px; padding: 10px; background: #fff; border: 1px solid #e3d8c1; border-radius: 14px; }
+.upi-id { margin: 2px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.upi-id code { font-size: 1rem; padding: 2px 8px; border-radius: 6px; background: #f2ecdd; }
+.upi-app[hidden] { display: none; }
+.upi-form { width: 100%; display: grid; gap: 10px; margin-top: 4px; }
+.upi-form label { display: grid; gap: 6px; font-weight: 600; }
+.upi-form input { font-size: 1.1rem; letter-spacing: .04em; }
+@media (max-width: 520px) { .upi-steps > li { padding: 14px 14px 16px 50px; } .upi-steps > li::before { left: 12px; } }

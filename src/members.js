@@ -96,6 +96,10 @@ export async function ensureMembers(env) {
   // "attend now, pay later": a confirmed booking can still owe its fee (rupees); 0 = nothing owed
   const bcols = (await env.DB.prepare('pragma table_info(bookings)').all()).results.map(c => c.name);
   if (!bcols.includes('due')) await env.DB.prepare('alter table bookings add column due integer not null default 0').run();
+  // UPI QR payments: the member enters the transaction ID (UTR); pay_check = '' | pending | ok | rejected
+  if (!bcols.includes('utr')) await env.DB.prepare('alter table bookings add column utr text').run();
+  if (!bcols.includes('pay_check')) await env.DB.prepare("alter table bookings add column pay_check text not null default ''").run();
+  await env.DB.prepare('create unique index if not exists bookings_utr on bookings (utr) where utr is not null').run();
   ready = true;
 }
 
@@ -246,6 +250,16 @@ export async function confirmBooking(env, bookingId, paymentId = '', settings = 
 
 // Add (or remove) the member as a guest on the session's Google Calendar event, so Google
 // also sends them the invite with the Meet link. Never blocks a booking if Google fails.
+/* UPI QR payments (while the card gateway is off): Medhh's QR / UPI ID from settings */
+export function upiInfo(settings = {}) {
+  const id = String(settings.upi_id || '').trim(), qr = settings.upi_qr ? mediaUrl(settings.upi_qr) : '';
+  if (!id && !qr) return null;
+  return { id, qr, name: String(settings.upi_name || 'Medhh Wellness').trim() };
+}
+export const upiLink = (upi, amount, note) => !upi?.id ? '' :
+  `upi://pay?pa=${encodeURIComponent(upi.id).replace("%40", "@")}&pn=${encodeURIComponent(upi.name)}&am=${amount}&cu=INR&tn=${encodeURIComponent(note.slice(0, 50))}`;
+export const cleanUtr = v => String(v || '').replace(/[\s-]/g, '').toUpperCase();
+
 export async function syncGuest(env, bookingId, settings = {}, add = true) {
   if (settings.gcal_invite === '0') return;
   try {
@@ -338,7 +352,7 @@ export async function handleAccount(req, env, ctx, url, page, settings) {
   const q = url.searchParams;
   const view = (data, status = 200) => {
     const res = page('account', { title: 'My sessions | Medhh Wellness', description: '', bodyClass: 'inner acct no-ticker', msg: q.get('msg') || '',
-      googleOn: googleSignInReady(env), razorpay: razorpayReady(env), payTest: env.PAYMENTS_TEST === '1', mailOn: mailReady(env), FORM_FIELDS, FORM_INTRO, WAIVER, ageFrom, ddmmyyyy, inr, HOLD_MIN, ...data }, status);
+      googleOn: googleSignInReady(env), razorpay: razorpayReady(env), upi: upiInfo(settings), upiLink, payTest: env.PAYMENTS_TEST === '1', mailOn: mailReady(env), FORM_FIELDS, FORM_INTRO, WAIVER, ageFrom, ddmmyyyy, inr, HOLD_MIN, ...data }, status);
     res.headers.set('Cache-Control', 'no-store'); res.headers.set('X-Robots-Tag', 'noindex');
     return res;
   };
@@ -532,7 +546,7 @@ export async function handleAccount(req, env, ctx, url, page, settings) {
     return go(`/account/booking/${id}`);
   }
 
-  if ((m = path.match(/^\/account\/booking\/(\d+)(?:\/(order|verify|cancel|test-pay)|\.ics)?$/))) {
+  if ((m = path.match(/^\/account\/booking\/(\d+)(?:\/(order|verify|cancel|test-pay|utr)|\.ics)?$/))) {
     const b = await env.DB.prepare(`select b.*, s.title, s.description, s.starts_at, s.minutes, s.meet_link, s.capacity, s.private from bookings b
       join slots s on s.id = b.slot_id where b.id = ? and b.member_id = ?`).bind(+m[1], me.id).first();
     if (!b) return go('/account', 'Booking not found.');
@@ -553,9 +567,17 @@ export async function handleAccount(req, env, ctx, url, page, settings) {
       await env.DB.prepare("update bookings set status = 'cancelled' where id = ? and status = 'pending'").bind(b.id).run();
       return go('/account', 'Booking cancelled.');
     }
-    const owes = b.status === 'paid' && b.due > 0;
-    if (b.status === 'paid' && !owes) return action === 'test-pay' ? go(`/account/booking/${b.id}`) : json({ paid: true });
-    if (b.status !== 'pending' && !owes) return action === 'test-pay' ? go('/account', 'This booking was cancelled.') : json({ error: 'This booking was cancelled.' }, 409);
+    const owes = b.status === 'paid' && b.due > 0, formy = action === 'test-pay' || action === 'utr';
+    if (b.status === 'paid' && !owes) return formy ? go(`/account/booking/${b.id}`) : json({ paid: true });
+    if (b.status !== 'pending' && !owes) return formy ? go('/account', 'This booking was cancelled.') : json({ error: 'This booking was cancelled.' }, 409);
+    let utr = '';
+    if (action === 'utr') {
+      if (!upiInfo(settings)) return go(`/account/booking/${b.id}`, 'QR payment is not set up yet. Please message us on WhatsApp.');
+      utr = cleanUtr((await req.formData()).get('utr'));
+      if (!/^[A-Z0-9]{10,35}$/.test(utr)) return go(`/account/booking/${b.id}`, 'Please enter the transaction ID from your payment app: the 12-digit UPI reference number (UTR).');
+      const used = await env.DB.prepare('select id from bookings where utr = ? and id != ?').bind(utr, b.id).first();
+      if (used) return go(`/account/booking/${b.id}`, 'That transaction ID has already been used for another booking. Please check it, or message us on WhatsApp.');
+    }
     if (owes) b.amount = b.due;
     if (!owes) {
     // the hold ran out: take the seat again if there still is one
@@ -563,11 +585,17 @@ export async function handleAccount(req, env, ctx, url, page, settings) {
       const [slot] = await slotsWithSeats(env, 'where s.id = ?', b.slot_id);
       if (!slot || slot.left < 1 || Date.parse(slot.starts_at) <= Date.now()) {
         await env.DB.prepare("update bookings set status = 'cancelled' where id = ?").bind(b.id).run();
-        return action === 'test-pay' ? go('/account', 'Sorry, that session filled up.') : json({ error: 'Sorry, that session filled up while the payment was open.' }, 409);
+        return formy ? go('/account', 'Sorry, that session filled up.') : json({ error: 'Sorry, that session filled up while the payment was open.' }, 409);
       }
     }
     // a private session stays held until it starts; a group seat gets another 20 minutes
     await env.DB.prepare('update bookings set hold_until = max(hold_until, ?) where id = ?').bind(Date.now() + HOLD_MIN * 60_000, b.id).run();
+    }
+    if (action === 'utr') {
+      await env.DB.prepare("update bookings set utr = ?, pay_check = 'pending' where id = ?").bind(utr, b.id).run();
+      await confirmBooking(env, b.id, 'UPI ' + utr, settings);
+      return go(`/account/booking/${b.id}`, owes ? 'Thank you, your payment is noted. Medhh will check it against the transaction ID.'
+        : 'Thank you, you are booked. Your Google Meet link is below; Medhh will check the payment against your transaction ID.');
     }
     if (action === 'test-pay') {
       if (env.PAYMENTS_TEST !== '1') return go(`/account/booking/${b.id}`);
