@@ -378,7 +378,7 @@ export async function handleAdmin(req, env, ctx, url, page) {
         pending: payments.filter(r => r.status === 'pending').length, due: data.payments.filter(r => r.due).length,
         owed: payments.filter(r => r.status === 'pending').reduce((n, r) => n + r.amount, 0),
         ...(await env.DB.prepare(`select (select count(*) from members) as members, (select count(*) from members where enrolled_at is not null) as enrolled,
-          (select count(*) from slots where starts_at > ? and published = 1) as classes,
+          (select count(*) from slots where starts_at > ? and published = 1 and private = 0) as classes,
           (select count(*) from bookings b join slots s on s.id = b.slot_id where b.status = 'paid' and s.starts_at > ?) as booked`).bind(new Date().toISOString(), new Date().toISOString()).first()),
       };
     }
@@ -475,7 +475,7 @@ export async function handleAdmin(req, env, ctx, url, page) {
       const row = {
         title: str(f, 'title', 160), description: str(f, 'description', 1200), starts_at: istIso(str(f, 'starts_at')),
         minutes: Math.min(600, Math.max(5, int(f, 'minutes') || 60)), price: int(f, 'price'), capacity: Math.max(1, int(f, 'capacity') || 1),
-        meet_link: link(f, 'meet_link'), published: f.get('published') ? 1 : 0,
+        meet_link: link(f, 'meet_link'), published: f.get('published') ? 1 : 0, private: str(f, 'audience') === 'personal' ? 1 : 0,
       };
       const back2 = `/admin?tab=classes${id ? '&edit=' + id : ''}`;
       if (!row.title || !row.starts_at) return back(back2, 'A title, date and time are needed.');
@@ -493,6 +493,10 @@ export async function handleAdmin(req, env, ctx, url, page) {
         const cols = Object.keys(row);
         await env.DB.prepare(`update slots set ${cols.map(c => c + ' = ?').join(', ')} where id = ?`).bind(...Object.values(row), id).run();
         let note = '';
+        if (old?.series && f.get('audience_all') && old.private !== row.private) {
+          const r = await env.DB.prepare('update slots set private = ? where series = ? and starts_at >= ?').bind(row.private, old.series, old.starts_at).run();
+          note = ` ${r.meta.changes} classes in this schedule are now ${row.private ? 'personal (not on the site)' : 'general (on the site)'}.`;
+        }
         if (old?.gcal_event_id && google) {
           try { await updateEvent(env, { ...old, ...row }); } catch (e) { note = ` The Google Calendar event could not be updated: ${e.message}`; }
         } else if (autoMeet) note = await meetNote([{ ...old, ...row, id }]);
@@ -589,6 +593,17 @@ export async function handleAdmin(req, env, ctx, url, page) {
       return done('classes', (r.people.length ? `Done.` : 'Nothing changed.') + addedNote(r));
     }
     /* delete this class and the rest of its schedule (classes someone has actually paid for are hidden instead) */
+    /* show a class (or the rest of its schedule) on the site, or hide it: personal classes are seen only by their members */
+    if (path === '/admin/slots/audience') {
+      const x = await env.DB.prepare('select * from slots where id = ?').bind(int(f, 'id')).first();
+      if (!x) return done('classes', 'That class was not found.');
+      const priv = int(f, 'private') ? 1 : 0, all = str(f, 'scope') === 'series' && x.series;
+      const r = all ? await env.DB.prepare('update slots set private = ? where series = ? and starts_at >= ?').bind(priv, x.series, x.starts_at).run()
+        : await env.DB.prepare('update slots set private = ? where id = ?').bind(priv, x.id).run();
+      const n = r.meta.changes;
+      return done('classes', priv ? `“${x.title}” is now personal: hidden from the site${all ? ` (${n} classes)` : ''}. Its members still see it on My sessions.`
+        : `“${x.title}” is now on the site for anyone to book${all ? ` (${n} classes)` : ''}.`);
+    }
     if (path === '/admin/series/delete') {
       const x = await env.DB.prepare('select * from slots where id = ?').bind(int(f, 'id')).first();
       if (!x?.series) return done('classes', 'Session not found.');

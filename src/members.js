@@ -90,7 +90,8 @@ export async function ensureMembers(env) {
   // "Continue with Google": the Google account ID a member signed in with
   const mcols = (await env.DB.prepare('pragma table_info(members)').all()).results.map(c => c.name);
   if (!mcols.includes('google_sub')) await env.DB.prepare('alter table members add column google_sub text').run();
-  // private one-to-one sessions are slots too, hidden from the calendar and booked for one member only
+  // private = personal: one-to-one sessions and classes scheduled for chosen members. Never on the public site;
+  // only the members booked into them see them, on My sessions.
   const scols = (await env.DB.prepare('pragma table_info(slots)').all()).results.map(c => c.name);
   if (!scols.includes('private')) await env.DB.prepare('alter table slots add column private integer not null default 0').run();
   // a schedule made in one go (every Monday…, or chosen dates) shares a series id; reminded = Medhh's 1-hour reminder went out
@@ -199,7 +200,7 @@ export const WAIVER = [
 export const FORM_FIELDS = {
   personal: [
     ['name', 'Name', 'text', true, 120], ['dob', 'Date of birth', 'date', true, 10],
-    ['address', 'Address', 'textarea', true, 400],
+    ['address', 'Address', 'textarea', false, 400],
     ['phone', 'Contact number', 'tel', true, 20], ['profession', 'Profession', 'text', false, 120],
     ['nationality', 'Nationality', 'text', true, 60],
   ],
@@ -232,7 +233,7 @@ export async function sessionBanners(env, { soon, bookedIds = new Set(), worksho
   if (!env.DB) return [];
   if (!soon) {
     await ensureMembers(env);
-    soon = (await slotsWithSeats(env, 'where s.published = 1 and s.starts_at > ?', new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)))
+    soon = (await slotsWithSeats(env, 'where s.published = 1 and s.private = 0 and s.starts_at > ?', new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)))
       .filter(s => Date.parse(s.starts_at) > Date.now());
   }
   let ws = workshops;
@@ -503,7 +504,7 @@ export async function handleAccount(req, env, ctx, url, page, settings) {
     const first = `${month}-01`, next = new Date(Date.UTC(y, mo, 1)).toISOString().slice(0, 7);
     // a little either side of the month, in IST
     const from = new Date(Date.UTC(y, mo - 1, 1) - IST - 86_400_000).toISOString(), to = new Date(Date.UTC(y, mo, 1) - IST + 86_400_000).toISOString();
-    const monthSlots = (await slotsWithSeats(env, 'where s.published = 1 and s.starts_at >= ? and s.starts_at < ?', from, to))
+    const monthSlots = (await slotsWithSeats(env, 'where s.published = 1 and s.private = 0 and s.starts_at >= ? and s.starts_at < ?', from, to))
       .filter(s => istDay(s.starts_at).startsWith(month) && Date.parse(s.starts_at) > Date.now());
     const { results: mine } = await env.DB.prepare(`select b.*, s.title, s.starts_at, s.minutes, s.meet_link, s.description from bookings b join slots s on s.id = b.slot_id
       where b.member_id = ? and b.status != 'cancelled' order by s.starts_at asc`).bind(me.id).all();
@@ -511,7 +512,7 @@ export async function handleAccount(req, env, ctx, url, page, settings) {
     const upcomingMine = live.filter(b => Date.parse(b.starts_at) + b.minutes * 60_000 > Date.now());
     const pastMine = mine.filter(b => b.status === 'paid' && Date.parse(b.starts_at) + b.minutes * 60_000 <= Date.now()).reverse();
     // starts_at carries +05:30, so compare as times, not as text (a session at 7 am IST today has started by 1:30 am UTC)
-    const soon = (await slotsWithSeats(env, 'where s.published = 1 and s.starts_at > ?', new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)))
+    const soon = (await slotsWithSeats(env, 'where s.published = 1 and s.private = 0 and s.starts_at > ?', new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)))
       .filter(s => Date.parse(s.starts_at) > Date.now()).slice(0, 6);
     const day = /^\d{4}-\d{2}-\d{2}$/.test(q.get('d') || '') ? q.get('d') : '';
     const bookedIds = new Set(live.map(b => b.slot_id));
@@ -561,7 +562,7 @@ export async function handleAccount(req, env, ctx, url, page, settings) {
 
   /* --- book a session --- */
   if ((m = path.match(/^\/account\/book\/(\d+)$/))) {
-    const [slot] = await slotsWithSeats(env, 'where s.id = ? and s.published = 1', +m[1]);
+    const [slot] = await slotsWithSeats(env, 'where s.id = ? and s.published = 1 and s.private = 0', +m[1]);
     if (!slot || Date.parse(slot.starts_at) <= Date.now()) return go('/account', 'That session is no longer open for booking.');
     const existing = await env.DB.prepare("select id from bookings where slot_id = ? and member_id = ? and (status = 'paid' or (status = 'pending' and hold_until > ?))")
       .bind(slot.id, me.id, Date.now()).first();

@@ -36,7 +36,7 @@
           <span class="bk-acts">
             <form method="post" action="/admin/bookings/status"><input type="hidden" name="id" value="<%= b.id %>"><input type="hidden" name="status" value="paid"><input type="hidden" name="from" value="payments"><button class="link"><%= b.status === 'pending' ? 'Mark paid' : 'Mark received' %></button></form>
             <% if (b.status === 'pending') { %><form method="post" action="/admin/bookings/status" data-confirm="Let <%= b.name %> attend now and pay later?"><input type="hidden" name="id" value="<%= b.id %>"><input type="hidden" name="status" value="later"><input type="hidden" name="from" value="payments"><button class="link">Pay later</button></form><% } %>
-            <% if (b.phone) { %><a class="link" target="_blank" rel="noopener" href="<%= waTo(b.phone, `Namaste ${b.name} 🙏 A gentle reminder about ${inr(owedOf(b))} for "${b.title}" on ${whenShort(b.starts_at)}. You can pay here: ${siteUrl}/account/booking/${b.id}`) %>">Remind on WhatsApp</a><% } %>
+            <a class="link" target="_blank" rel="noopener" href="<%= waTo(b.phone, `Namaste ${b.name} 🙏 A gentle reminder about ${inr(owedOf(b))} for "${b.title}" on ${whenShort(b.starts_at)}. You can pay here: ${siteUrl}/account/booking/${b.id}`) %>">Remind on WhatsApp<%= b.phone ? '' : ' (choose contact)' %></a>
           </span>
         </li>
       <% }) %>

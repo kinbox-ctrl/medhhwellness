@@ -520,6 +520,12 @@
           <% } %>
         </fieldset>
         <% } else if (e.series) { %><p class="small muted">This class is part of a schedule. Changes here apply to this class only.</p><% } %>
+        <fieldset class="aud" data-audience>
+          <legend>Who it’s for</legend>
+          <label class="check"><input type="radio" name="audience" value="general"<%= e && e.private ? '' : ' checked' %>> <span><b>General class</b><small>On the site’s calendar for anyone to book</small></span></label>
+          <label class="check"><input type="radio" name="audience" value="personal"<%= e && e.private ? ' checked' : '' %>> <span><b>Personal</b><small>Not on the site; only the members you book see it, on My sessions</small></span></label>
+          <% if (e && e.series) { %><label class="check small"><input type="checkbox" name="audience_all" checked> Also for the rest of this schedule</label><% } %>
+        </fieldset>
         <label class="check"><input type="checkbox" name="published"<%= val(e, 'published', 1) ? ' checked' : '' %>> Open for booking</label>
         <div class="actions"><button class="btn"><%= e ? 'Save' : 'Add' %></button><% if (e) { %><a class="link" href="/admin?tab=classes">Cancel</a><% } %></div>
       </form>
@@ -529,7 +535,7 @@
         <% up.forEach(x => { %>
         <details class="slot" id="s<%= x.id %>"<%= x.bookings.length && up.indexOf(x) < 3 ? ' open' : '' %>>
           <summary>
-            <b><%= x.title %></b><%- x.published ? '' : ' <small class="muted">(hidden)</small>' %>
+            <b><%= x.title %></b><%- x.private ? ' <span class="aud-tag">Personal</span>' : x.published ? '' : ' <small class="muted">(hidden)</small>' %>
             <small><%= when(x) %> · <%= x.minutes %> min · <%= x.price ? inr(x.price) : 'free' %> · <%= x.taken %>/<%= x.capacity %> booked<%= x.meet ? '' : ' · no Meet link' %></small>
             <% const sm = x.series && seriesMeta[x.series]; if (sm && sm.n > 1 && openSeries !== x.series) { %><span class="ser-tag">Schedule: <%= sm.n %> classes until <%= fmtDate(sm.last, { day: 'numeric', month: 'short', year: 'numeric' }) %></span><% } %>
           </summary>
@@ -567,6 +573,8 @@
             <% if (openSeries === x.series) { %><a class="link" href="/admin?tab=classes">Show only the next class</a><% } else { %><a class="link" href="/admin?tab=classes&series=<%= x.series %>#s<%= x.id %>">Show all <%= seriesMeta[x.series].n %> classes</a><% } %>
             <form method="post" action="/admin/series/delete" data-confirm="Delete this class and every later class in its schedule? Classes someone has paid for are hidden instead."><input type="hidden" name="id" value="<%= x.id %>"><button class="link danger">Delete from here on</button></form>
             <% } %>
+            <% const sm2 = x.series && seriesMeta[x.series] && seriesMeta[x.series].n > 1; %>
+            <form method="post" action="/admin/slots/audience"><input type="hidden" name="id" value="<%= x.id %>"><input type="hidden" name="private" value="<%= x.private ? 0 : 1 %>"><% if (sm2) { %><input type="hidden" name="scope" value="series"><% } %><button class="link"><%= x.private ? 'Show on the site' : 'Hide from the site' %><%= sm2 ? ' (this and later classes)' : '' %></button></form>
             <% if (gcal.account && !x.gcal_event_id) { %><form method="post" action="/admin/slots/meet"><input type="hidden" name="id" value="<%= x.id %>"><button class="link">Make a Meet link<%= x.meet_link ? ' on Google Calendar' : '' %></button></form><% } %>
             <% if (x.bookings.some(b => b.status === 'paid') && x.meet) { %><form method="post" action="/admin/slots/mail"><input type="hidden" name="id" value="<%= x.id %>"><button class="link">Email the Meet link to everyone booked</button></form><% } %>
             <form method="post" action="/admin/slots/delete" data-confirm="Delete “<%= x.title %>” on <%= when(x) %>?"><input type="hidden" name="id" value="<%= x.id %>"><button class="link danger">Delete</button></form>

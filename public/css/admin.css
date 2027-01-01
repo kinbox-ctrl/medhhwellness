@@ -270,3 +270,10 @@ form.stack{display:grid;gap:10px;margin:16px 0}
 .mf-more[open]{display:grid;gap:8px;padding:8px;border:1px solid var(--line);border-radius:10px;background:#fff;margin-top:6px}
 .mf-amt{display:flex;gap:6px;align-items:center}
 .mf-amt input{width:110px}
+
+.aud{border:1px solid var(--line);border-radius:12px;padding:10px 14px 12px;display:grid;gap:8px;margin:0}
+.aud legend{padding:0 6px;font-weight:600}
+.aud .check{align-items:flex-start}
+.aud .check span{display:grid;gap:1px}
+.aud .check small{color:var(--muted);font-size:.85em}
+.aud-tag{display:inline-block;font-size:.72rem;font-weight:600;padding:1px 8px;border-radius:999px;background:#eef0e6;color:var(--leaf-deep);vertical-align:middle;margin-left:4px}

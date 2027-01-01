@@ -145,3 +145,15 @@ document.querySelectorAll('[data-pay-mode]').forEach(sel => {
   box.addEventListener('change', e => { if (e.target.name === 'members') sync(); });
   sync();
 });
+
+// "Who it's for": a new class with members ticked becomes Personal, unless the admin chose for themselves
+document.querySelectorAll('[data-audience]').forEach(box => {
+  const form = box.closest('form'), personal = box.querySelector('[value="personal"]'), general = box.querySelector('[value="general"]');
+  if (form.querySelector('[name="id"]')) return;
+  let touched = false;
+  box.addEventListener('change', () => { touched = true; });
+  form.addEventListener('change', e => {
+    if (e.target.name !== 'members' || touched) return;
+    (form.querySelector('[name="members"]:checked') ? personal : general).checked = true;
+  });
+});

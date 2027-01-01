@@ -32,7 +32,9 @@
       <div><b><%= r.name %></b><small><%= mf.monthName(r.month) %> · <%= r.title %> · <%= inr(r.amount) %> · <%= now ? 'due' : 'not due yet' %><%= r.pay_check === 'rejected' ? ' · last ID not found' : '' %></small></div>
       <span class="bk-acts">
         <form method="post" action="/admin/monthly"><input type="hidden" name="id" value="<%= r.id %>"><input type="hidden" name="act" value="paid"><button class="link">Mark received</button></form>
-        <% if (now && r.phone) { %><a class="link" target="_blank" rel="noopener" href="<%= waTo(r.phone, `Namaste ${r.name} 🙏 A gentle reminder about your monthly fee of ${inr(r.amount)} for "${r.title}", ${mf.monthName(r.month)}. You can pay here: ${siteUrl}/account/monthly/${r.id}`) %>">Remind on WhatsApp</a><% } %>
+        <a class="link" target="_blank" rel="noopener" title="<%= r.phone ? 'Opens WhatsApp to ' + r.phone : 'No number saved: WhatsApp opens for you to choose the contact' %>" href="<%= waTo(r.phone, now
+          ? `Namaste ${r.name} 🙏 A gentle reminder about your monthly fee of ${inr(r.amount)} for "${r.title}", ${mf.monthName(r.month)}. You can pay here by UPI: ${siteUrl}/account/monthly/${r.id}`
+          : `Namaste ${r.name} 🙏 Your monthly fee for "${r.title}" for ${mf.monthName(r.month)} is ${inr(r.amount)}. You can pay it here by UPI: ${siteUrl}/account/monthly/${r.id}`) %>"><%= now ? 'Remind on WhatsApp' : 'Send on WhatsApp' %><%= r.phone ? '' : ' (choose contact)' %></a>
         <details class="mf-more"><summary class="link">Change</summary>
           <form method="post" action="/admin/monthly" class="mf-amt"><input type="hidden" name="id" value="<%= r.id %>"><input type="hidden" name="act" value="amount"><input type="number" name="amount" min="1" value="<%= r.amount %>" aria-label="New amount"><button class="btn btn-small">Save</button></form>
           <form method="post" action="/admin/monthly" data-confirm="Waive <%= r.name %>’s fee for <%= mf.monthName(r.month) %>?"><input type="hidden" name="id" value="<%= r.id %>"><input type="hidden" name="act" value="waive"><button class="link danger">Waive this month</button></form>
