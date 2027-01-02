@@ -79,6 +79,8 @@ p:last-child { margin-bottom: 0; }
 .nav-links a:not(.btn):hover { color: var(--leaf); }
 .nav-links a[aria-current="page"]::after { content: ''; position: absolute; left: 50%; bottom: 0; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--kumkum); }
 .nav-book { min-height: 42px; padding: 8px 18px; margin-left: 6px; }
+/* shop subdomain: the one way back to the main site sits apart from the shop links */
+.nav-links a.nav-main { padding-left: clamp(14px, 2vw, 30px); border-left: 1px solid var(--line); color: var(--leaf); }
 .nav-end { display: flex; align-items: center; gap: 4px; }
 .nav-icon { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; border-radius: 50%; color: var(--ink); }
 .nav-icon:hover { background: var(--wash); }
@@ -105,6 +107,7 @@ p:last-child { margin-bottom: 0; }
   .nav-links a:not(.btn) { width: 100%; padding: 14px 0; border-bottom: 1px solid var(--line); font: 400 1.5rem/1.2 var(--serif); }
   .nav-links a[aria-current="page"]::after { left: auto; right: 4px; bottom: 50%; margin: 0 0 -3px; width: 7px; height: 7px; }
   .nav-book { margin: 28px 0 0; align-self: stretch; }
+  .nav-links a.nav-main { margin-top: 20px; padding-left: 0; border-left: 0; border-bottom: 0; font: 500 1rem/1.4 var(--sans); }
 }
 
 /* small phones: the shop header carries search and the bag too, so tighten it to keep the menu button on screen */

@@ -2,8 +2,8 @@
 <footer class="footer">
   <div class="foot-grid">
     <div class="foot-brand">
-      <p class="foot-name">Medhh Wellness</p>
-      <p>Meditation, pranayama, Vedic nutrition and spiritual mentoring with Monica Sharma.</p>
+      <p class="foot-name"><%= onShop ? 'Medhh Shop' : 'Medhh Wellness' %></p>
+      <p><%= onShop ? 'Natural crystals, crystal jewellery, malas and Shiv Tattva pieces, chosen with intention by Monica Sharma.' : 'Meditation, pranayama, Vedic nutrition and spiritual mentoring with Monica Sharma.' %></p>
       <p><a href="mailto:<%= config.email %>"><%= config.email %></a><br><a href="tel:<%= config.phone.replace(/\s/g, '') %>"><%= config.phone %></a></p>
       <p class="foot-social">
         <a href="<%= config.social.instagram %>" target="_blank" rel="noopener">Instagram</a>
@@ -12,27 +12,44 @@
         <a href="<%= wa() %>" target="_blank" rel="noopener">WhatsApp</a>
       </p>
     </div>
+<% if (onShop) { %>
+    <nav aria-label="Shop by category">
+      <h2>Shop by category</h2>
+      <% tax.mains.filter(c => !c.hidden && c.slug !== 'shiv-tattva').slice(0, 9).forEach(c => { %><a href="/medhh-shop/category/<%= c.slug %>/"><%= c.name %></a>
+      <% }) %>
+    </nav>
+    <nav aria-label="Collections">
+      <h2>Collections</h2>
+      <a href="/shiva/">Shiva collection</a>
+      <a href="/medhh-shop/collection/new-arrivals/">New arrivals</a>
+      <a href="/medhh-shop/collection/gifts/">Gift collections</a>
+      <a href="/medhh-shop/?by=crystal#browse">Shop by crystal</a>
+      <a href="/medhh-shop/?by=zodiac#browse">Shop by zodiac</a>
+      <a href="<%= mainUrl %>/">Medhh Wellness main site</a>
+    </nav>
+<% } else { %>
     <nav aria-label="Practices">
       <h2>Practices</h2>
-      <a href="<%= mainUrl %>/services/">Book a session</a>
-      <a href="<%= mainUrl %>/meditation-pranayama/">Meditation and pranayama</a>
-      <a href="<%= mainUrl %>/hatha-yoga/">Yoga classes</a>
-      <a href="<%= mainUrl %>/nutrition-counselling/">Vedic nutrition</a>
-      <a href="<%= mainUrl %>/spiritual-mentoring/">Spiritual mentoring</a>
-      <a href="<%= mainUrl %>/tarot/">Tarot readings</a>
-      <a href="<%= mainUrl %>/8-day-chakra-meditation-program/">Chakra meditation</a>
-      <a href="<%= mainUrl %>/dosha-quiz/">Dosha quiz</a>
+      <a href="/services/">Book a session</a>
+      <a href="/meditation-pranayama/">Meditation and pranayama</a>
+      <a href="/hatha-yoga/">Yoga classes</a>
+      <a href="/nutrition-counselling/">Vedic nutrition</a>
+      <a href="/spiritual-mentoring/">Spiritual mentoring</a>
+      <a href="/tarot/">Tarot readings</a>
+      <a href="/8-day-chakra-meditation-program/">Chakra meditation</a>
+      <a href="/dosha-quiz/">Dosha quiz</a>
     </nav>
     <nav aria-label="Explore">
       <h2>Explore</h2>
-      <a href="<%= mainUrl %>/workshops/">Workshops and podcast</a>
-      <a href="<%= mainUrl %>/corporate-workshops/">Corporate workshops</a>
-      <% if (onShop || config.shopOn) { %><a href="<%= shopUrl %>/">Shop</a>
+      <a href="/workshops/">Workshops and podcast</a>
+      <a href="/corporate-workshops/">Corporate workshops</a>
+      <% if (config.shopOn) { %><a href="<%= shopUrl %>/">Shop</a>
       <a href="<%= shopUrl %>/shiva/">Shiva collection</a><% } %>
-      <a href="<%= mainUrl %>/about-medhhyogshala/">About Medhh</a>
-      <a href="<%= mainUrl %>/monicas-spiritual-journey/">Monica’s journey</a>
-      <a href="<%= mainUrl %>/testimonials/">Testimonials</a>
+      <a href="/about-medhhyogshala/">About Medhh</a>
+      <a href="/monicas-spiritual-journey/">Monica’s journey</a>
+      <a href="/testimonials/">Testimonials</a>
     </nav>
+<% } %>
     <nav aria-label="Policies">
       <h2>Policies</h2>
       <a href="<%= mainUrl %>/terms-and-conditions/">Terms and conditions</a>
