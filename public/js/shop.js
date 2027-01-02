@@ -103,7 +103,7 @@
     const keepPath = D.landing && st[D.landing.key] === D.landing.slug;
     for (const k of KEYS) if (st[k] && !(keepPath && k === D.landing.key)) u.set(k, st[k]);
     if (st.q) u.set('q', st.q);
-    history.replaceState(null, '', (keepPath ? D.landing.path : '/medhh-shop/') + (u.size ? '?' + u : '') + location.hash);
+    history.replaceState(null, '', (keepPath ? D.landing.path : '/') + (u.size ? '?' + u : '') + location.hash);
   };
 
   const again = () => { st.limit = 12; render(); };

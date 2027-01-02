@@ -749,8 +749,9 @@
       <h2>Site settings</h2>
       <fieldset>
         <legend>Shop</legend>
-        <label class="check"><input type="checkbox" name="shop_on"<%= settings.shop_on === '1' ? ' checked' : '' %>> Show the shop on the site</label>
-        <p class="muted small">When this is off, the Shop, the Shiva collection, product pages and the bag are hidden, and their links go to the home page. Your products stay saved under Products and Shop.</p>
+        <p class="muted small">The shop has its own address: <a href="<%= config.shopUrl %>/" target="_blank" rel="noopener"><%= config.shopUrl.replace(/^https?:\/\//, '') %></a>. The Shop, the Shiva collection, product pages and the bag all live there.</p>
+        <label class="check"><input type="checkbox" name="shop_on"<%= settings.shop_on === '1' ? ' checked' : '' %>> Link the shop from the main site</label>
+        <p class="muted small">When this is on, the main site's menu, home page and footer show Shop and Shiva links to the shop address. When it is off, the main site shows no shop links, but the shop address still works.</p>
       </fieldset>
       <fieldset>
         <legend>Moving bar at the top</legend>

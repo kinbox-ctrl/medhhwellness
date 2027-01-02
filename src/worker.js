@@ -97,13 +97,22 @@ async function route(req, env, ctx, url) {
   // the moving bar at the top of every page: upcoming sessions (and the announcement from /admin)
   const g = groupWorkshops(store()?.workshops || []);
   const ticker = [...g.upcoming, ...g.comingSoon].slice(0, 8);
-  const page = (view, data, status) => html(render(view, {
-    ...HELPERS, path, canonical: config.siteUrl + path.replace(/\/?$/, '/'), ticker, tax: store()?.tax || buildTaxonomy(), ...data,
-  }), status);
   // Express-style matching: case-insensitive, trailing slash optional.
   const p = decodeURIComponent(path).replace(/\/+$/, '').toLowerCase() || '/';
   const seg = p.split('/').filter(Boolean);
   const method = req.method === 'HEAD' ? 'GET' : req.method;
+
+  // Two sites, one Worker: shop.<domain> is the shop, the main domain is everything else.
+  // Links that land on the wrong one are sent across (301), keeping the path.
+  const onShop = url.hostname.startsWith('shop.');
+  const shopPath = p === '/api/catalog.json' || ['medhh-shop', 'product', 'product-category'].includes(seg[0]) || ['/shop', '/shop-with-us', '/shiva', '/rudraksha'].includes(p);
+  if (onShop && !(p === '/' || shopPath || seg[0] === 'media' || ['/api/chat', '/robots.txt', '/sitemap.xml', '/healthz'].includes(p))) return redirect(config.siteUrl + path + url.search);
+  if (!onShop && shopPath && method === 'GET' && p !== '/api/catalog.json') return redirect(config.shopUrl + path + url.search);
+  const base = onShop ? config.shopUrl : config.siteUrl;
+  const page = (view, data, status) => html(render(view, {
+    ...HELPERS, path, canonical: base + (onShop && p === '/medhh-shop' ? '/' : path.replace(/\/?$/, '/')), ticker, tax: store()?.tax || buildTaxonomy(),
+    onShop, mainUrl: onShop ? config.siteUrl : '', shopUrl: onShop ? '' : config.shopUrl, ...data,
+  }), status);
 
   if (seg[0] === 'admin') return handleAdmin(req, env, ctx, url, page);
   if (seg[0] === 'account') return (await handleAccount(req, env, ctx, url, page, store()?.settings || {})) ?? notFound();
@@ -125,6 +134,7 @@ async function route(req, env, ctx, url) {
   if (method !== 'GET') return null;
 
   const s = store();
+  if (onShop && p === '/') return shopPage(s, ['medhh-shop'], url, page);
   if (p === '/') {
     const { posts, products, testimonials } = s;
     return page('home', {
@@ -137,15 +147,13 @@ async function route(req, env, ctx, url) {
       featured: products.filter(p => p.image && p.priced && /bracelet/i.test(p.name)).slice(0, 2).concat(products.filter(p => p.image && p.cats.includes('wellness-self-care')).slice(0, 2)),
     });
   }
-  // shop switched off in /admin → Site settings: its pages go to the home page (302, so they come back when it is on)
-  if (!config.shopOn && (['medhh-shop', 'product', 'product-category'].includes(seg[0]) || ['/shop', '/shop-with-us', '/shiva', '/rudraksha'].includes(p))) return redirect('/', 302);
   // Old WordPress category pages: /product-category/crystals/tumbles-stones/ -> the shop filtered to it.
   if (seg[0] === 'product-category') {
     const slug = seg.slice(1).reverse().map(x => s.tax.bySlug.has(x) ? x : OLD_CATS[x]).find(Boolean);
-    return redirect(slug === 'shiv-tattva' ? '/shiva/' : slug ? `/medhh-shop/category/${slug}/` : '/medhh-shop/');
+    return redirect(slug === 'shiv-tattva' ? '/shiva/' : slug ? `/medhh-shop/category/${slug}/` : '/');
   }
   if (seg[0] === 'medhh-shop') return shopPage(s, seg, url, page);
-  if (p === '/shop' || p === '/shop-with-us') return redirect('/medhh-shop/');
+  if (p === '/shop' || p === '/shop-with-us') return redirect('/');
 
   if (seg[0] === 'product' && seg.length === 2) {
     const prod = s.bySlug.product.get(decodeURIComponent(path).replace(/\/+$/, '').split('/').pop());
@@ -193,16 +201,16 @@ async function route(req, env, ctx, url) {
   if (p === '/blogs') {
     return page('journal', { ...meta('The Sacred Scroll: Medhh Journal', 'Writings on meditation, pranayama, chakras, Kundalini, nutrition and spiritual awakening.'), posts: s.posts });
   }
-  if (p === '/robots.txt') return text(`User-agent: *\nAllow: /\nSitemap: ${config.siteUrl}/sitemap.xml\n`);
+  if (p === '/robots.txt') return text(`User-agent: *\nAllow: /\nSitemap: ${base}/sitemap.xml\n`);
   if (p === '/sitemap.xml' || p === '/wp-sitemap.xml') {
     const t = s.tax, has = (k, v) => s.products.some(p => p[k].includes(v));
     const shopUrls = [...t.cats.filter(c => !c.hidden && has('cats', c.slug)).map(c => `/medhh-shop/category/${c.slug}/`),
       ...t.crystals.filter(x => has('crystals', x.slug)).map(x => `/medhh-shop/crystal/${x.slug}/`),
       ...t.INTENTIONS.map(x => `/medhh-shop/intention/${x.slug}/`), ...t.PURPOSES.map(x => `/medhh-shop/purpose/${x.slug}/`),
       ...t.ZODIAC.map(x => `/medhh-shop/zodiac/${x.slug}/`)];
-    const shop = config.shopOn ? ['/medhh-shop/', ...shopUrls, '/shiva/', ...s.products.map(p => `/product/${p.slug}/`)] : [];
-    const urls = ['/', '/services/', '/workshops/', '/tarot/', '/blogs/', ...shop, ...s.pages.map(p => `/${p.slug}/`), ...s.posts.map(p => `/${p.slug}/`)];
-    return text(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${config.siteUrl}${u}</loc></url>`).join('')}</urlset>`, 'application/xml');
+    const urls = onShop ? ['/', ...shopUrls, '/shiva/', ...s.products.map(p => `/product/${p.slug}/`)]
+      : ['/', '/services/', '/workshops/', '/tarot/', '/blogs/', ...s.pages.map(p => `/${p.slug}/`), ...s.posts.map(p => `/${p.slug}/`)];
+    return text(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${base}${u}</loc></url>`).join('')}</urlset>`, 'application/xml');
   }
   if (p === '/healthz') return json({ ok: true, source: s.source });
 

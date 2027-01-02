@@ -21,32 +21,32 @@
 </head>
 <body class="<%= locals.bodyClass || '' %>">
 <a class="skip" href="#main">Skip to content</a>
-<% const tk = [...(config.announce ? [{ text: config.announce.text, href: config.announce.link || '' }] : []), ...(locals.ticker || []).map(w => ({ text: (w.starts_at && w.status === 'scheduled' ? fmtDate(w.starts_at, { day: 'numeric', month: 'short' }) + ', ' + fmtTime(w.starts_at) : 'Coming soon') + ': ' + w.title, href: '/workshops/' }))]; %>
+<% const tk = [...(config.announce ? [{ text: config.announce.text, href: config.announce.link || '' }] : []), ...(locals.ticker || []).map(w => ({ text: (w.starts_at && w.status === 'scheduled' ? fmtDate(w.starts_at, { day: 'numeric', month: 'short' }) + ', ' + fmtTime(w.starts_at) : 'Coming soon') + ': ' + w.title, href: mainUrl + '/workshops/' }))]; %>
 <% if (tk.length && !(locals.bodyClass || '').includes('no-ticker')) { %>
 <div class="ticker" role="region" aria-label="Upcoming sessions">
   <div class="tk-track"><% for (const copy of [0, 1]) { %><ul class="tk-run"<%- copy ? ' aria-hidden="true"' : '' %>><% tk.forEach(t => { %><li><% if (t.href) { %><a href="<%= t.href %>"<%- copy ? ' tabindex="-1"' : '' %>><%= t.text %></a><% } else { %><%= t.text %><% } %></li><% }) %></ul><% } %></div>
 </div>
 <% } %>
 <header class="nav" id="top">
-  <a href="/" class="brand" aria-label="Medhh Wellness home"><img src="/img/logo.png" alt="" width="52" height="52"><span class="brand-name">Medhh<small>Wellness</small></span></a>
+  <a href="<%= mainUrl %>/" class="brand" aria-label="Medhh Wellness home"><img src="/img/logo.png" alt="" width="52" height="52"><span class="brand-name">Medhh<small>Wellness</small></span></a>
   <nav class="nav-links" id="navLinks" aria-label="Main">
-    <a href="/"<%- path === '/' ? ' aria-current="page"' : '' %>>Home</a>
-    <a href="/services/"<%- path.startsWith('/services') ? ' aria-current="page"' : '' %>>Services</a>
-    <a href="/workshops/"<%- path.startsWith('/workshops') ? ' aria-current="page"' : '' %>>Workshops</a>
-    <% if (config.shopOn) { %>
-    <a href="/medhh-shop/"<%- path.startsWith('/medhh-shop') || path.startsWith('/product') ? ' aria-current="page"' : '' %>>Shop</a>
-    <a href="/shiva/"<%- path.startsWith('/shiva') ? ' aria-current="page"' : '' %>>Shiva</a>
+    <a href="<%= mainUrl %>/"<%- !onShop && path === '/' ? ' aria-current="page"' : '' %>>Home</a>
+    <a href="<%= mainUrl %>/services/"<%- path.startsWith('/services') ? ' aria-current="page"' : '' %>>Services</a>
+    <a href="<%= mainUrl %>/workshops/"<%- path.startsWith('/workshops') ? ' aria-current="page"' : '' %>>Workshops</a>
+    <% if (onShop || config.shopOn) { %>
+    <a href="<%= shopUrl %>/"<%- onShop && !path.startsWith('/shiva') ? ' aria-current="page"' : '' %>>Shop</a>
+    <a href="<%= shopUrl %>/shiva/"<%- onShop && path.startsWith('/shiva') ? ' aria-current="page"' : '' %>>Shiva</a>
     <% } %>
-    <a href="/tarot/"<%- path.startsWith('/tarot') ? ' aria-current="page"' : '' %>>Tarot</a>
-    <a href="/about-medhhyogshala/"<%- path.startsWith('/about') ? ' aria-current="page"' : '' %>>About</a>
-    <a href="/monicas-spiritual-journey/"<%- path.startsWith('/monicas') ? ' aria-current="page"' : '' %>>Monica</a>
-    <a href="/services/#book" class="btn btn-solid nav-book">Book a session</a>
+    <a href="<%= mainUrl %>/tarot/"<%- path.startsWith('/tarot') ? ' aria-current="page"' : '' %>>Tarot</a>
+    <a href="<%= mainUrl %>/about-medhhyogshala/"<%- path.startsWith('/about') ? ' aria-current="page"' : '' %>>About</a>
+    <a href="<%= mainUrl %>/monicas-spiritual-journey/"<%- path.startsWith('/monicas') ? ' aria-current="page"' : '' %>>Monica</a>
+    <a href="<%= mainUrl %>/services/#book" class="btn btn-solid nav-book">Book a session</a>
   </nav>
   <div class="nav-end">
     <button class="nav-icon" id="ambBtn" aria-pressed="false" aria-label="Play Om chanting" title="Om chanting"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button>
-    <a class="nav-icon" href="/account/" aria-label="My sessions: sign in or book" title="My sessions"<%- path.startsWith('/account') ? ' aria-current="page"' : '' %>><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 20c1.2-3.6 4-5.4 7.5-5.4s6.3 1.8 7.5 5.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></a>
-    <% if (config.shopOn) { %>
-    <a class="nav-icon" href="/medhh-shop/#catalog" aria-label="Search the shop"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></a>
+    <a class="nav-icon" href="<%= mainUrl %>/account/" aria-label="My sessions: sign in or book" title="My sessions"<%- path.startsWith('/account') ? ' aria-current="page"' : '' %>><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 20c1.2-3.6 4-5.4 7.5-5.4s6.3 1.8 7.5 5.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></a>
+    <% if (onShop) { %>
+    <a class="nav-icon" href="/#catalog" aria-label="Search the shop"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></a>
     <button class="nav-icon" id="cartBtn" aria-label="Open cart"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" d="M5 7h14l-1.2 12.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8L5 7zm4 0V5.5a3 3 0 0 1 6 0V7"/></svg><i id="cartCount" hidden>0</i></button>
     <% } %>
     <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false" aria-controls="navLinks"><span></span><span></span></button>

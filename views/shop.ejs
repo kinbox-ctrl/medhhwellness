@@ -10,14 +10,14 @@
   const panels = [['cat', 'Category'], ['crystal', 'Crystal'], ['intent', 'Intention'], ['purpose', 'Purpose'], ['zodiac', 'Zodiac'], ['coll', 'Collection']];
   const facetPath = { cat: 'category', crystal: 'crystal', intent: 'intention', purpose: 'purpose', zodiac: 'zodiac', coll: 'collection' };
 %>
-<script type="application/ld+json"><%- JSON.stringify({ '@context': 'https://schema.org', '@type': 'ItemList', itemListElement: products.filter(p => p.priced).map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${config.siteUrl}/product/${p.slug}/` })) }) %></script>
+<script type="application/ld+json"><%- JSON.stringify({ '@context': 'https://schema.org', '@type': 'ItemList', itemListElement: products.filter(p => p.priced).map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${config.shopUrl}/product/${p.slug}/` })) }) %></script>
 
 <header class="page-hero ph-art<%= L ? ' ph-landing' : '' %>">
   <img class="leafy leafy-l" src="/img/leaves-left.webp" alt="" width="810" height="570">
   <img class="leafy leafy-r" src="/img/leaves-right.webp" alt="" width="549" height="640">
   <div class="ph-in">
   <% if (L) { %>
-    <nav class="shop-crumbs" aria-label="Breadcrumb"><a href="/medhh-shop/">Shop</a> <span>/</span> <% if (L.parent) { %><a href="/medhh-shop/category/<%= L.parent.slug %>/"><%= L.parent.name %></a><% } else { %><a href="/medhh-shop/?by=<%= L.key %>#browse"><%= L.kind %></a><% } %></nav>
+    <nav class="shop-crumbs" aria-label="Breadcrumb"><a href="/">Shop</a> <span>/</span> <% if (L.parent) { %><a href="/medhh-shop/category/<%= L.parent.slug %>/"><%= L.parent.name %></a><% } else { %><a href="/medhh-shop/?by=<%= L.key %>#browse"><%= L.kind %></a><% } %></nav>
     <h1><%= L.title %></h1>
     <% if (L.lede) { %><p class="lede"><%= L.lede %></p><% } %>
     <% if (L.includes) { %><p class="ph-includes"><%= L.includes %></p><% } %>

@@ -1,7 +1,7 @@
 <%- include('partials/head', { bodyClass: 'inner' }) %>
 <script type="application/ld+json"><%- JSON.stringify({ '@context': 'https://schema.org', '@type': 'Product', name: p.name, sku: p.sku, description: excerpt(p.short || p.description, 300), ...(p.image && { image: config.siteUrl + p.image }), brand: { '@type': 'Brand', name: 'Medhh' }, ...(p.priced && { offers: { '@type': 'Offer', price: p.price, priceCurrency: 'INR', availability: 'https://schema.org/' + (p.inStock ? 'InStock' : 'OutOfStock'), url: canonical } }) }) %></script>
 
-<nav class="crumbs wrap" aria-label="Breadcrumb"><a href="/medhh-shop/">Shop</a> <span>/</span> <% if (p.catParent) { %><a href="/medhh-shop/category/<%= p.catParent.slug %>/"><%= p.catParent.name %></a> <span>/</span> <% } %><a href="<%= p.catSlug === 'shiv-tattva' ? '/shiva/' : p.catSlug === 'all' ? '/medhh-shop/' : `/medhh-shop/category/${p.catSlug}/` %>"><%= p.catName %></a> <span>/</span> <span aria-current="page"><%= p.name %></span></nav>
+<nav class="crumbs wrap" aria-label="Breadcrumb"><a href="/">Shop</a> <span>/</span> <% if (p.catParent) { %><a href="/medhh-shop/category/<%= p.catParent.slug %>/"><%= p.catParent.name %></a> <span>/</span> <% } %><a href="<%= p.catSlug === 'shiv-tattva' ? '/shiva/' : p.catSlug === 'all' ? '/' : `/medhh-shop/category/${p.catSlug}/` %>"><%= p.catName %></a> <span>/</span> <span aria-current="page"><%= p.name %></span></nav>
 
 <section class="pd wrap">
   <div class="pd-gallery">

@@ -2,6 +2,8 @@
 // or .dev.vars locally) via configure(env), called once per request.
 export const config = {
   siteUrl: 'https://medhhwellness.com',
+  // the shop has its own subdomain (same Worker; the host decides which site is served)
+  shopUrl: 'https://shop.medhhwellness.com',
   // Checkout stays on the existing WooCommerce store until native payments are added.
   checkoutUrl: 'https://medhhwellness.com',
   whatsapp: '919108606669',
@@ -19,6 +21,7 @@ const DEFAULTS = structuredClone(config);
 export function configure(env = {}) {
   Object.assign(config, structuredClone(DEFAULTS));
   if (env.SITE_URL) config.siteUrl = env.SITE_URL.replace(/\/$/, '');
+  if (env.SHOP_URL) config.shopUrl = env.SHOP_URL.replace(/\/$/, '');
   if (env.CHECKOUT_URL) config.checkoutUrl = env.CHECKOUT_URL;
   if (env.WHATSAPP_NUMBER) config.whatsapp = env.WHATSAPP_NUMBER;
 }
@@ -41,7 +44,7 @@ export function applySettings(s = {}) {
   if (v('phone')) config.phone = v('phone');
   if (/^[^@\s]+@[^@\s]+$/.test(v('email'))) config.email = v('email');
   for (const k of ['instagram', 'youtube', 'facebook']) if (/^https?:\/\//.test(v(k))) config.social[k] = v(k);
-  // the shop (shop, product pages, Shiva collection, cart) shows only when switched on in /admin → Site settings
+  // the shop lives on its own subdomain; this switch (/admin → Site settings) only adds links to it on the main site
   config.shopOn = s.shop_on === '1';
   config.announce = v('announce') ? { text: v('announce'), link: v('announce_link') } : null;
 }

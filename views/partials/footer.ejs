@@ -14,36 +14,36 @@
     </div>
     <nav aria-label="Practices">
       <h2>Practices</h2>
-      <a href="/services/">Book a session</a>
-      <a href="/meditation-pranayama/">Meditation and pranayama</a>
-      <a href="/hatha-yoga/">Yoga classes</a>
-      <a href="/nutrition-counselling/">Vedic nutrition</a>
-      <a href="/spiritual-mentoring/">Spiritual mentoring</a>
-      <a href="/tarot/">Tarot readings</a>
-      <a href="/8-day-chakra-meditation-program/">Chakra meditation</a>
-      <a href="/dosha-quiz/">Dosha quiz</a>
+      <a href="<%= mainUrl %>/services/">Book a session</a>
+      <a href="<%= mainUrl %>/meditation-pranayama/">Meditation and pranayama</a>
+      <a href="<%= mainUrl %>/hatha-yoga/">Yoga classes</a>
+      <a href="<%= mainUrl %>/nutrition-counselling/">Vedic nutrition</a>
+      <a href="<%= mainUrl %>/spiritual-mentoring/">Spiritual mentoring</a>
+      <a href="<%= mainUrl %>/tarot/">Tarot readings</a>
+      <a href="<%= mainUrl %>/8-day-chakra-meditation-program/">Chakra meditation</a>
+      <a href="<%= mainUrl %>/dosha-quiz/">Dosha quiz</a>
     </nav>
     <nav aria-label="Explore">
       <h2>Explore</h2>
-      <a href="/workshops/">Workshops and podcast</a>
-      <a href="/corporate-workshops/">Corporate workshops</a>
-      <% if (config.shopOn) { %><a href="/medhh-shop/">Shop</a>
-      <a href="/shiva/">Shiva collection</a><% } %>
-      <a href="/about-medhhyogshala/">About Medhh</a>
-      <a href="/monicas-spiritual-journey/">Monica’s journey</a>
-      <a href="/testimonials/">Testimonials</a>
+      <a href="<%= mainUrl %>/workshops/">Workshops and podcast</a>
+      <a href="<%= mainUrl %>/corporate-workshops/">Corporate workshops</a>
+      <% if (onShop || config.shopOn) { %><a href="<%= shopUrl %>/">Shop</a>
+      <a href="<%= shopUrl %>/shiva/">Shiva collection</a><% } %>
+      <a href="<%= mainUrl %>/about-medhhyogshala/">About Medhh</a>
+      <a href="<%= mainUrl %>/monicas-spiritual-journey/">Monica’s journey</a>
+      <a href="<%= mainUrl %>/testimonials/">Testimonials</a>
     </nav>
     <nav aria-label="Policies">
       <h2>Policies</h2>
-      <a href="/terms-and-conditions/">Terms and conditions</a>
-      <a href="/privacy-policy/">Privacy policy</a>
-      <a href="/refund-policy/">Refund policy</a>
-      <a href="/shipping-policy/">Shipping policy</a>
+      <a href="<%= mainUrl %>/terms-and-conditions/">Terms and conditions</a>
+      <a href="<%= mainUrl %>/privacy-policy/">Privacy policy</a>
+      <a href="<%= mainUrl %>/refund-policy/">Refund policy</a>
+      <a href="<%= mainUrl %>/shipping-policy/">Shipping policy</a>
     </nav>
   </div>
   <div class="foot-bottom">
     <span>© <%= new Date().getFullYear() %> Medhh Wellness</span>
-    <a class="credits" href="/photo-credits">Photo and audio credits</a>
+    <a class="credits" href="<%= mainUrl %>/photo-credits/">Photo and audio credits</a>
     <a href="#top">Back to top</a>
   </div>
 </footer>
@@ -52,7 +52,7 @@
 </a>
 <script src="/js/main.js" defer></script>
 <script src="/js/fx.js" defer></script>
-<% if (config.shopOn) { %><script src="/js/cart.js" defer></script><% } %>
+<% if (onShop) { %><script src="/js/cart.js" defer></script><% } %>
 <script src="/js/ambient.js" defer></script>
 <script src="/js/chat.js" defer></script>
 <%- locals.scripts || '' %>

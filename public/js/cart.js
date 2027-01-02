@@ -59,7 +59,7 @@
           <div class="qty"><button data-q="-1" data-id="${x.id}" aria-label="Decrease">−</button><span>${x.q}</span><button data-q="1" data-id="${x.id}" aria-label="Increase">+</button></div></div>
         <button class="ci-x" data-rm="${x.id}" aria-label="Remove ${esc(p.n)}">×</button>
       </li>`;
-    }).join('') : `<li class="cart-empty"><span class="gem" style="--a:#f0a24f;--b:#b5563a"></span><p>Your bag is empty.</p><a class="btn btn-ghost" href="/medhh-shop/">Browse the shop</a></li>`;
+    }).join('') : `<li class="cart-empty"><span class="gem" style="--a:#f0a24f;--b:#b5563a"></span><p>Your bag is empty.</p><a class="btn btn-ghost" href="/">Browse the shop</a></li>`;
     $('#cartTotal').textContent = inr(total);
     $('#cartFoot').hidden = !cart.length;
     $('#cartFree').innerHTML = cart.length ? '<p>Every piece is cleansed and packed by hand before it leaves us.</p>' : '';

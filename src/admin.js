@@ -1097,7 +1097,7 @@ export async function handleAdmin(req, env, ctx, url, page) {
       await env.DB.batch(keys.map(k => env.DB.prepare('insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value')
         .bind(k, k.endsWith('announce_link') ? (link(f, k) || (str(f, k, 300).startsWith('/') ? str(f, k, 300) : '')) : str(f, k, 300)))
         .concat(env.DB.prepare("insert into settings (key, value) values ('shop_on', ?) on conflict(key) do update set value = excluded.value").bind(f.get('shop_on') ? '1' : '0')));
-      return done('settings', f.get('shop_on') ? 'Site settings saved. The shop is showing on the site.' : 'Site settings saved. The shop is hidden from the site.');
+      return done('settings', f.get('shop_on') ? 'Site settings saved. The main site now links to the shop.' : 'Site settings saved. The main site shows no shop links; the shop still opens at its own address.');
     }
   } catch (e) {
     console.error('admin error:', e);

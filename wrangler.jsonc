@@ -29,6 +29,7 @@
 
   "vars": {
     "SITE_URL": "https://medhhwellness.com",
+    "SHOP_URL": "https://shop.medhhwellness.com",
     "CHECKOUT_URL": "https://medhhwellness.com",
     "WHATSAPP_NUMBER": "919108606669"
   }
